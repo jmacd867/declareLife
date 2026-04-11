@@ -73,15 +73,15 @@ export default function Sidebar() {
           <button
             onClick={toggleTheme}
             className={cn(
-              "relative w-10 h-5 rounded-full transition-colors duration-300 focus:outline-none",
+              "relative w-11 h-6 rounded-full border-2 border-transparent transition-colors duration-300 focus:outline-none",
               theme === "dark" ? "bg-primary" : "bg-surface-container-high"
             )}
             aria-label="Toggle dark mode"
           >
             <span
               className={cn(
-                "absolute top-0.5 w-4 h-4 rounded-full bg-white shadow-sm transition-transform duration-300",
-                theme === "dark" ? "translate-x-5" : "translate-x-0.5"
+                "absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow-sm transition-transform duration-300",
+                theme === "dark" ? "translate-x-5" : "translate-x-0"
               )}
             />
           </button>
