@@ -24,6 +24,7 @@ __pycache__/
 **/__pycache__/
 *.pyc
 *.pyo``
+*.pyo
 *.pyd
 .Python
 backend/.venv/
