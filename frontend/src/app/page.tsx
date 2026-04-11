@@ -116,12 +116,14 @@ export default function Dashboard() {
         source.close();
         setIsRunning(false);
         setIsStreaming(false);
+        setLastRun(new Date().toLocaleTimeString());
       });
 
       source.addEventListener("error", () => {
         source.close();
         setIsRunning(false);
         setIsStreaming(false);
+        setLastRun(new Date().toLocaleTimeString());
       });
     } catch (err) {
       console.error(err);
@@ -171,6 +173,7 @@ export default function Dashboard() {
     }
   };
 
+  const [lastRun, setLastRun] = useState<string | null>(null);
   const violationCount = constraints.filter((c) => c.status === "violation").length;
   const healthyCount = constraints.filter((c) => c.status === "healthy").length;
 
@@ -189,7 +192,7 @@ export default function Dashboard() {
             <span>
               <span className="text-red-accent font-bold">{violationCount}</span> violations
             </span>
-            <span>last run: {new Date().toLocaleTimeString()}</span>
+            {lastRun && <span>last run: {lastRun}</span>}
           </div>
         </div>
 
