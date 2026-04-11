@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { collection, onSnapshot, query, orderBy, limit, where } from "firebase/firestore";
+import { collection, doc, onSnapshot, query, orderBy, limit, where } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { cn } from "@/lib/utils";
 import ConstraintCard from "@/components/ConstraintCard";
@@ -11,7 +11,8 @@ import IncomingInviteToast from "@/components/IncomingInviteToast";
 import type { ConstraintCard as ConstraintCardType, AuditEntry, Plan, IncomingInvite } from "@/lib/types";
 
 const API = process.env.NEXT_PUBLIC_API_URL;
-const USER_ID = "demo_user";
+
+type UserId = "demo_user" | "user_1";
 
 const SEED_CONSTRAINTS: ConstraintCardType[] = [
   { key: "sleep", label: "Sleep Duration", desired: "≥ 7h", actual: "5.8h", status: "violation" },
@@ -22,6 +23,7 @@ const SEED_CONSTRAINTS: ConstraintCardType[] = [
 ];
 
 export default function Dashboard() {
+  const [userId, setUserId] = useState<UserId>("demo_user");
   const [constraints, setConstraints] = useState<ConstraintCardType[]>(SEED_CONSTRAINTS);
   const [auditEntries, setAuditEntries] = useState<AuditEntry[]>([]);
   const [activePlan, setActivePlan] = useState<Plan | null>(null);
@@ -29,12 +31,13 @@ export default function Dashboard() {
   const [isRunning, setIsRunning] = useState(false);
   const [isStreaming, setIsStreaming] = useState(false);
   const [animatingCards, setAnimatingCards] = useState<Set<string>>(new Set());
+  const [googleConnected, setGoogleConnected] = useState<boolean | null>(null);
 
-  // Subscribe to audit trail
+  // Subscribe to audit trail — re-runs when userId changes
   useEffect(() => {
     const q = query(
       collection(db, "audit_trail"),
-      where("userId", "==", USER_ID),
+      where("userId", "==", userId),
       orderBy("timestamp", "desc"),
       limit(50)
     );
@@ -43,62 +46,78 @@ export default function Dashboard() {
       setAuditEntries(entries.reverse());
     });
     return unsub;
-  }, []);
+  }, [userId]);
 
-  // Subscribe to pending plans
+  // Subscribe to pending plans — re-runs when userId changes
   useEffect(() => {
     const q = query(
       collection(db, "plans"),
-      where("userId", "==", USER_ID),
+      where("userId", "==", userId),
       where("status", "==", "pending_approval"),
       orderBy("created_at", "desc"),
       limit(1)
     );
     const unsub = onSnapshot(q, (snap) => {
       if (!snap.empty) {
-        const doc = snap.docs[0];
-        setActivePlan({ id: doc.id, ...doc.data() } as Plan);
+        const d = snap.docs[0];
+        setActivePlan({ id: d.id, ...d.data() } as Plan);
       } else {
         setActivePlan(null);
       }
     });
     return unsub;
-  }, []);
+  }, [userId]);
 
-  // Subscribe to incoming invites
+  // Subscribe to incoming invites — re-runs when userId changes
   useEffect(() => {
     const q = query(
       collection(db, "incoming_invites"),
-      where("userId", "==", USER_ID),
+      where("userId", "==", userId),
       orderBy("received_at", "desc"),
       limit(1)
     );
     const unsub = onSnapshot(q, (snap) => {
       if (!snap.empty) {
-        const doc = snap.docs[0];
-        setIncomingInvite({ id: doc.id, ...doc.data() } as IncomingInvite);
+        const d = snap.docs[0];
+        setIncomingInvite({ id: d.id, ...d.data() } as IncomingInvite);
       }
     });
     return unsub;
-  }, []);
+  }, [userId]);
 
-  // Subscribe to current_state for constraint cards
+  // Subscribe to current_state — uses doc() so it handles missing docs gracefully
   useEffect(() => {
-    const unsub = onSnapshot(collection(db, "current_state"), (snap) => {
-      if (!snap.empty) {
-        const data = snap.docs[0].data();
+    const unsub = onSnapshot(doc(db, "current_state", userId), (snap) => {
+      if (snap.exists()) {
+        const data = snap.data();
         if (data.constraints) setConstraints(data.constraints);
+      } else {
+        // No state yet for this user (e.g. user_1 before first agent run)
+        setConstraints(userId === "demo_user" ? SEED_CONSTRAINTS : []);
       }
     });
     return unsub;
-  }, []);
+  }, [userId]);
+
+  // Check Google Calendar auth status when switching to user_1
+  useEffect(() => {
+    if (userId !== "user_1") {
+      setGoogleConnected(null);
+      return;
+    }
+    setGoogleConnected(null); // loading state
+    fetch(`${API}/api/auth/status/user_1`)
+      .then((r) => r.json())
+      .then((d) => setGoogleConnected(d.google_connected))
+      .catch(() => setGoogleConnected(false));
+  }, [userId]);
 
   const runAgentCycle = useCallback(async () => {
     setIsRunning(true);
     setIsStreaming(true);
 
     try {
-      const source = new EventSource(`${API}/api/run-cycle?user_id=${USER_ID}`);
+      const source = new EventSource(`${API}/api/run-cycle?user_id=${userId}`);
 
       source.addEventListener("tool_call", (e) => {
         console.log("tool_call", JSON.parse(e.data));
@@ -124,13 +143,13 @@ export default function Dashboard() {
       setIsRunning(false);
       setIsStreaming(false);
     }
-  }, []);
+  }, [userId]);
 
   const handleApplyAll = async (planId: string) => {
     const res = await fetch(`${API}/api/apply-plan/${planId}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ user_id: USER_ID, approve_all: true }),
+      body: JSON.stringify({ user_id: userId, approve_all: true }),
     });
     if (res.ok) {
       const keys = constraints.map((c) => c.key);
@@ -157,7 +176,7 @@ export default function Dashboard() {
   };
 
   const playMorningBriefing = async () => {
-    const res = await fetch(`${API}/api/morning-briefing?user_id=${USER_ID}`);
+    const res = await fetch(`${API}/api/morning-briefing?user_id=${userId}`);
     if (res.ok) {
       const { audio_url } = await res.json();
       if (audio_url) new Audio(audio_url).play();
@@ -167,7 +186,7 @@ export default function Dashboard() {
   const violationCount = constraints.filter((c) => c.status === "violation").length;
   const warningCount = constraints.filter((c) => c.status === "warning").length;
   const healthyCount = constraints.filter((c) => c.status === "healthy").length;
-  const isAllHealthy = healthyCount === constraints.length;
+  const isAllHealthy = constraints.length > 0 && healthyCount === constraints.length;
   const deviations = constraints.filter((c) => c.status !== "healthy");
 
   return (
@@ -179,18 +198,24 @@ export default function Dashboard() {
             System Protocol: declare &#123; life &#125;
           </span>
           <h1 className="text-5xl font-extrabold tracking-tighter text-on-surface mb-4 leading-none">
-            {isAllHealthy
+            {constraints.length === 0
+              ? "Awaiting First Run."
+              : isAllHealthy
               ? "Equilibrium Established."
               : violationCount > 0
               ? `${violationCount} Drift${violationCount !== 1 ? "s" : ""} Detected.`
               : "Minor Deviations."}
           </h1>
           <p className="text-base text-on-surface-variant leading-relaxed mb-8 max-w-xl">
-            {isAllHealthy
-              ? "Your life infrastructure is operating within all declared parameters. All SLOs are met."
+            {constraints.length === 0
+              ? "No state loaded yet. Run the agent cycle to collect current state."
+              : isAllHealthy
+              ? "Your life infrastructure is operating within all declared parameters."
               : `${healthyCount} of ${constraints.length} SLOs met. ${deviations.length} constraint${deviations.length !== 1 ? "s require" : " requires"} attention.`}
           </p>
-          <div className="flex items-center gap-3">
+
+          {/* Action buttons + user toggle */}
+          <div className="flex items-center gap-3 flex-wrap">
             <button
               onClick={runAgentCycle}
               disabled={isRunning}
@@ -199,8 +224,8 @@ export default function Dashboard() {
               {isRunning ? (
                 <>
                   <span className="flex h-2 w-2 relative">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75" />
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-white" />
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-on-primary opacity-75" />
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-on-primary" />
                   </span>
                   Running...
                 </>
@@ -211,6 +236,7 @@ export default function Dashboard() {
                 </>
               )}
             </button>
+
             <button
               onClick={playMorningBriefing}
               className="flex items-center gap-2 text-sm font-medium text-on-surface-variant bg-surface-container-high hover:bg-surface-container-highest px-5 py-3 rounded-xl transition-all"
@@ -218,7 +244,58 @@ export default function Dashboard() {
               <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>volume_up</span>
               Morning Briefing
             </button>
+
+            {/* User toggle: demo ↔ live */}
+            <div className="flex items-center gap-1 bg-surface-container rounded-xl p-1 border border-outline-variant/20">
+              <button
+                onClick={() => setUserId("demo_user")}
+                className={cn(
+                  "text-xs font-semibold px-3 py-1.5 rounded-lg transition-all",
+                  userId === "demo_user"
+                    ? "bg-status-healthy-bg text-status-healthy-text shadow-sm"
+                    : "text-on-surface-variant hover:text-on-surface"
+                )}
+              >
+                Demo
+              </button>
+              <button
+                onClick={() => setUserId("user_1")}
+                className={cn(
+                  "text-xs font-semibold px-3 py-1.5 rounded-lg transition-all",
+                  userId === "user_1"
+                    ? "bg-primary-fixed text-on-primary-fixed shadow-sm"
+                    : "text-on-surface-variant hover:text-on-surface"
+                )}
+              >
+                Live
+              </button>
+            </div>
           </div>
+
+          {/* Google Calendar auth status (user_1 only) */}
+          {userId === "user_1" && (
+            <div className="mt-3 flex items-center gap-2">
+              {googleConnected === null ? (
+                <span className="text-xs text-on-surface-variant">Checking calendar connection...</span>
+              ) : googleConnected ? (
+                <span className="flex items-center gap-1.5 text-xs font-semibold text-status-healthy">
+                  <span className="w-1.5 h-1.5 rounded-full bg-status-healthy" />
+                  Google Calendar connected
+                </span>
+              ) : (
+                <a
+                  href={`${API}/api/auth/google/start?user_id=user_1`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-1.5 text-xs font-semibold text-status-warning hover:text-status-warning-text transition-colors"
+                >
+                  <span className="w-1.5 h-1.5 rounded-full bg-status-warning status-pulse" />
+                  Not connected — click to authorize Google Calendar
+                  <span className="material-symbols-outlined" style={{ fontSize: "12px" }}>open_in_new</span>
+                </a>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Floating live monitoring card */}
@@ -244,14 +321,12 @@ export default function Dashboard() {
             <div>
               <div className="flex justify-between text-sm mb-2">
                 <span className="text-on-surface-variant">SLOs Met</span>
-                <span className="font-bold text-on-surface">
-                  {healthyCount}/{constraints.length}
-                </span>
+                <span className="font-bold text-on-surface">{healthyCount}/{constraints.length || "—"}</span>
               </div>
               <div className="h-1.5 w-full bg-surface-container rounded-full overflow-hidden">
                 <div
                   className="h-full bg-status-healthy rounded-full transition-all duration-700"
-                  style={{ width: `${constraints.length ? (healthyCount / constraints.length) * 100 : 0}%` }}
+                  style={{ width: constraints.length ? `${(healthyCount / constraints.length) * 100}%` : "0%" }}
                 />
               </div>
             </div>
@@ -259,19 +334,14 @@ export default function Dashboard() {
             <div>
               <div className="flex justify-between text-sm mb-2">
                 <span className="text-on-surface-variant">Active Violations</span>
-                <span
-                  className={cn(
-                    "font-bold",
-                    violationCount > 0 ? "text-status-violation" : "text-status-healthy"
-                  )}
-                >
+                <span className={cn("font-bold", violationCount > 0 ? "text-status-violation" : "text-status-healthy")}>
                   {violationCount}
                 </span>
               </div>
               <div className="h-1.5 w-full bg-surface-container rounded-full overflow-hidden">
                 <div
                   className="h-full bg-error rounded-full transition-all duration-700"
-                  style={{ width: `${constraints.length ? (violationCount / constraints.length) * 100 : 0}%` }}
+                  style={{ width: constraints.length ? `${(violationCount / constraints.length) * 100}%` : "0%" }}
                 />
               </div>
             </div>
@@ -294,100 +364,103 @@ export default function Dashboard() {
         </div>
       </section>
 
-      {/* Bento grid */}
-      <div className="grid grid-cols-12 gap-6">
-        {/* SLO status cards — 8 cols */}
-        <div className="col-span-8 bg-surface-container-lowest rounded-3xl p-8 border border-outline-variant/15 shadow-ambient">
-          <div className="flex items-start justify-between mb-6">
-            <div>
-              <h2 className="text-xl font-bold tracking-tight text-on-surface">SLO Status</h2>
-              <p className="text-sm text-on-surface-variant mt-0.5">
-                Declared constraints vs. current reality
-              </p>
+      {/* Empty state for user_1 before first run */}
+      {constraints.length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-24 border-2 border-dashed border-outline-variant/30 rounded-3xl">
+          <span className="material-symbols-outlined text-4xl text-on-surface-variant/40 mb-4">
+            manage_search
+          </span>
+          <p className="text-sm font-semibold text-on-surface-variant mb-1">No state loaded yet</p>
+          <p className="text-xs text-on-surface-variant/60">
+            Click &quot;Run Agent Cycle&quot; to collect current state for this user.
+          </p>
+        </div>
+      ) : (
+        /* Bento grid */
+        <div className="grid grid-cols-12 gap-6">
+          {/* SLO status cards — 8 cols */}
+          <div className="col-span-8 bg-surface-container-lowest rounded-3xl p-8 border border-outline-variant/15 shadow-ambient">
+            <div className="flex items-start justify-between mb-6">
+              <div>
+                <h2 className="text-xl font-bold tracking-tight text-on-surface">SLO Status</h2>
+                <p className="text-sm text-on-surface-variant mt-0.5">
+                  Declared constraints vs. current reality
+                </p>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              {constraints.map((card) => (
+                <ConstraintCard
+                  key={card.key}
+                  card={card}
+                  animating={animatingCards.has(card.key)}
+                />
+              ))}
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-4">
-            {constraints.map((card) => (
-              <ConstraintCard
-                key={card.key}
-                card={card}
-                animating={animatingCards.has(card.key)}
-              />
-            ))}
-          </div>
-        </div>
 
-        {/* Right column — 4 cols */}
-        <div className="col-span-4 flex flex-col gap-6">
-          {/* Deviations panel */}
-          <div className="bg-surface-container-lowest rounded-3xl p-6 border border-outline-variant/15 shadow-ambient flex-1">
-            <h3 className="text-base font-bold text-on-surface mb-5 flex items-center gap-2">
-              <span
-                className="material-symbols-outlined text-error"
-                style={{ fontSize: "18px" }}
-              >
-                warning
-              </span>
-              Detected Deviations
-            </h3>
-            <div className="space-y-4">
-              {deviations.length === 0 ? (
-                <p className="text-sm text-on-surface-variant">No deviations detected.</p>
-              ) : (
-                deviations.map((c) => (
-                  <div key={c.key} className="flex items-start gap-3">
-                    <div
-                      className={cn(
-                        "w-2 h-2 rounded-full mt-1.5 shrink-0",
-                        c.status === "violation" ? "bg-status-violation" : "bg-status-warning"
-                      )}
-                    />
-                    <div>
-                      <p className="text-sm font-semibold text-on-surface">{c.label}</p>
-                      <p className="text-xs text-on-surface-variant mt-0.5">
-                        Actual: {c.actual}
-                      </p>
+          {/* Right column — 4 cols */}
+          <div className="col-span-4 flex flex-col gap-6">
+            {/* Deviations panel */}
+            <div className="bg-surface-container-lowest rounded-3xl p-6 border border-outline-variant/15 shadow-ambient flex-1">
+              <h3 className="text-base font-bold text-on-surface mb-5 flex items-center gap-2">
+                <span className="material-symbols-outlined text-error" style={{ fontSize: "18px" }}>warning</span>
+                Detected Deviations
+              </h3>
+              <div className="space-y-4">
+                {deviations.length === 0 ? (
+                  <p className="text-sm text-on-surface-variant">No deviations detected.</p>
+                ) : (
+                  deviations.map((c) => (
+                    <div key={c.key} className="flex items-start gap-3">
+                      <div
+                        className={cn(
+                          "w-2 h-2 rounded-full mt-1.5 shrink-0",
+                          c.status === "violation" ? "bg-status-violation" : "bg-status-warning"
+                        )}
+                      />
+                      <div>
+                        <p className="text-sm font-semibold text-on-surface">{c.label}</p>
+                        <p className="text-xs text-on-surface-variant mt-0.5">Actual: {c.actual}</p>
+                      </div>
                     </div>
-                  </div>
-                ))
+                  ))
+                )}
+              </div>
+              {deviations.length > 0 && (
+                <button
+                  onClick={runAgentCycle}
+                  disabled={isRunning}
+                  className="w-full mt-6 py-2.5 rounded-xl bg-surface-container-high text-sm font-semibold text-on-surface hover:bg-surface-container-highest transition-all disabled:opacity-50"
+                >
+                  {isRunning ? "Running..." : "Analyze & Remediate"}
+                </button>
               )}
             </div>
-            {deviations.length > 0 && (
-              <button
-                onClick={runAgentCycle}
-                disabled={isRunning}
-                className="w-full mt-6 py-2.5 rounded-xl bg-surface-container-high text-sm font-semibold text-on-surface hover:bg-surface-container-highest transition-all disabled:opacity-50"
-              >
-                {isRunning ? "Running..." : "Analyze & Remediate"}
-              </button>
-            )}
-          </div>
 
-          {/* Oversight summary card */}
-          <div className="bg-primary rounded-3xl p-6 relative overflow-hidden shadow-primary-glow">
-            <div className="relative z-10">
-              <p className="text-[10px] uppercase tracking-widest font-bold text-white/60 mb-2">
-                Automated Oversight
-              </p>
-              <h4 className="text-base font-bold text-white leading-snug mb-3">
-                {healthyCount} of {constraints.length} SLOs continuously enforced.
-              </h4>
-              <span
-                className="material-symbols-outlined text-white/30"
-                style={{ fontSize: "40px" }}
-              >
-                verified_user
-              </span>
+            {/* Oversight card */}
+            <div className="bg-primary rounded-3xl p-6 relative overflow-hidden shadow-primary-glow">
+              <div className="relative z-10">
+                <p className="text-[10px] uppercase tracking-widest font-bold text-on-primary/60 mb-2">
+                  Automated Oversight
+                </p>
+                <h4 className="text-base font-bold text-on-primary leading-snug mb-3">
+                  {healthyCount} of {constraints.length} SLOs continuously enforced.
+                </h4>
+                <span className="material-symbols-outlined text-on-primary/30" style={{ fontSize: "40px" }}>
+                  verified_user
+                </span>
+              </div>
+              <div className="absolute -right-8 -bottom-8 w-36 h-36 bg-white/10 rounded-full blur-3xl" />
             </div>
-            <div className="absolute -right-8 -bottom-8 w-36 h-36 bg-white/10 rounded-full blur-3xl" />
+          </div>
+
+          {/* Agent feed — full width */}
+          <div className="col-span-12">
+            <AgentFeed entries={auditEntries} isStreaming={isStreaming} />
           </div>
         </div>
-
-        {/* Agent feed — full width */}
-        <div className="col-span-12">
-          <AgentFeed entries={auditEntries} isStreaming={isStreaming} />
-        </div>
-      </div>
+      )}
 
       {/* Plan/Apply modal */}
       {activePlan && (
