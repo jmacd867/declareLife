@@ -8,18 +8,18 @@ import type { AuditEntry, AgentName } from "@/lib/types";
 
 const USER_ID = "demo_user";
 
-const agentColors: Record<AgentName, string> = {
-  monitoring: "text-blue-accent border-blue-400/30 bg-blue-400/10",
-  drift: "text-amber-accent border-amber-accent/30 bg-amber-accent/10",
-  remediation: "text-green-accent border-green-accent/30 bg-green-accent/10",
-  orchestrator: "text-purple-400 border-purple-400/30 bg-purple-400/10",
+const agentBadgeColors: Record<AgentName, string> = {
+  monitoring: "bg-primary-fixed text-on-primary-fixed-variant",
+  drift: "bg-secondary-fixed text-on-secondary-fixed-variant",
+  remediation: "bg-status-healthy-bg text-status-healthy-text border border-status-healthy-border",
+  orchestrator: "bg-surface-container text-on-surface-variant",
 };
 
 const statusColors: Record<string, string> = {
-  pending: "text-gray-400",
-  approved: "text-amber-accent",
-  executed: "text-green-accent",
-  rejected: "text-red-accent",
+  pending: "text-on-surface-variant",
+  approved: "text-secondary",
+  executed: "text-status-healthy",
+  rejected: "text-error",
 };
 
 export default function AuditPage() {
@@ -55,116 +55,158 @@ export default function AuditPage() {
   };
 
   return (
-    <div className="p-6">
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-lg font-bold text-white">audit trail</h1>
-          <p className="text-xs text-gray-500 mt-0.5">
-            {filtered.length} entries — every agent action logged with full reasoning
-          </p>
-        </div>
-
-        {/* Filters */}
-        <div className="flex items-center gap-3">
-          <select
-            value={filterAgent}
-            onChange={(e) => setFilterAgent(e.target.value)}
-            className="bg-surface border border-border text-xs text-gray-300 rounded px-2 py-1.5 focus:outline-none focus:border-green-accent/40"
-          >
-            <option value="all">all agents</option>
-            <option value="monitoring">monitoring</option>
-            <option value="drift">drift</option>
-            <option value="remediation">remediation</option>
-            <option value="orchestrator">orchestrator</option>
-          </select>
-          <select
-            value={filterStatus}
-            onChange={(e) => setFilterStatus(e.target.value)}
-            className="bg-surface border border-border text-xs text-gray-300 rounded px-2 py-1.5 focus:outline-none focus:border-green-accent/40"
-          >
-            <option value="all">all statuses</option>
-            <option value="pending">pending</option>
-            <option value="approved">approved</option>
-            <option value="executed">executed</option>
-            <option value="rejected">rejected</option>
-          </select>
-        </div>
-      </div>
-
-      <div className="space-y-2">
-        {filtered.length === 0 && (
-          <div className="text-center text-gray-600 text-xs py-16 border border-border rounded-lg">
-            no audit entries yet — run the agent to generate activity
+    <main className="pt-10 pb-16 px-12 min-h-screen">
+      {/* Page header */}
+      <div className="mb-8">
+        <span className="text-xs font-bold uppercase tracking-widest text-primary mb-3 block">
+          Immutable History
+        </span>
+        <div className="flex items-end justify-between">
+          <div>
+            <h1 className="text-4xl font-extrabold tracking-tighter text-on-surface leading-none mb-2">
+              Audit Trail
+            </h1>
+            <p className="text-base text-on-surface-variant">
+              {filtered.length} entries — every agent action logged with full reasoning.
+            </p>
           </div>
-        )}
-        {filtered.map((entry) => (
-          <div
-            key={entry.id}
-            className="border border-border bg-surface rounded-lg overflow-hidden"
-          >
-            <div
-              className="flex items-center gap-3 px-4 py-3 cursor-pointer hover:bg-background transition"
-              onClick={() => toggleExpand(entry.id)}
+
+          {/* Filters */}
+          <div className="flex items-center gap-3">
+            <select
+              value={filterAgent}
+              onChange={(e) => setFilterAgent(e.target.value)}
+              className="bg-surface-container-lowest border border-outline-variant/30 text-sm text-on-surface rounded-xl px-3 py-2 focus:outline-none focus:border-primary/40 transition"
             >
-              <span className="text-xs text-gray-500 tabular-nums w-24 shrink-0">
-                {formatTimestamp(entry.timestamp)}
-              </span>
-              <span
-                className={cn(
-                  "text-[10px] font-bold border px-2 py-0.5 rounded shrink-0",
-                  agentColors[entry.agent]
-                )}
-              >
-                {entry.agent}
-              </span>
-              <span className="text-xs text-gray-300 flex-1">{entry.description}</span>
-              <span className="text-xs text-amber-accent font-mono shrink-0">
-                {entry.tool_called}()
-              </span>
-              <span className={cn("text-xs font-bold shrink-0", statusColors[entry.status])}>
-                {entry.status}
-              </span>
-              <span className={cn("text-xs shrink-0", confidenceColor(entry.confidence))}>
-                {Math.round(entry.confidence * 100)}%
-              </span>
-              <span className="text-gray-600 text-xs">
-                {expanded.has(entry.id) ? "▲" : "▼"}
-              </span>
-            </div>
-
-            {expanded.has(entry.id) && (
-              <div className="px-4 pb-4 border-t border-border space-y-3 animate-fade-in">
-                <div>
-                  <div className="text-[10px] text-gray-500 uppercase tracking-widest mb-1 mt-3">
-                    gemini reasoning
-                  </div>
-                  <div className="bg-background rounded p-3 text-xs text-gray-300 leading-relaxed">
-                    {entry.reasoning || "No reasoning captured."}
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <div className="text-[10px] text-gray-500 uppercase tracking-widest mb-1">
-                      tool params
-                    </div>
-                    <pre className="bg-background rounded p-2 text-xs text-amber-accent overflow-auto">
-                      {JSON.stringify(entry.tool_params, null, 2)}
-                    </pre>
-                  </div>
-                  <div>
-                    <div className="text-[10px] text-gray-500 uppercase tracking-widest mb-1">
-                      tool result
-                    </div>
-                    <pre className="bg-background rounded p-2 text-xs text-green-accent overflow-auto">
-                      {JSON.stringify(entry.tool_result, null, 2)}
-                    </pre>
-                  </div>
-                </div>
-              </div>
-            )}
+              <option value="all">All Agents</option>
+              <option value="monitoring">Monitoring</option>
+              <option value="drift">Drift</option>
+              <option value="remediation">Remediation</option>
+              <option value="orchestrator">Orchestrator</option>
+            </select>
+            <select
+              value={filterStatus}
+              onChange={(e) => setFilterStatus(e.target.value)}
+              className="bg-surface-container-lowest border border-outline-variant/30 text-sm text-on-surface rounded-xl px-3 py-2 focus:outline-none focus:border-primary/40 transition"
+            >
+              <option value="all">All Statuses</option>
+              <option value="pending">Pending</option>
+              <option value="approved">Approved</option>
+              <option value="executed">Executed</option>
+              <option value="rejected">Rejected</option>
+            </select>
           </div>
-        ))}
+        </div>
       </div>
-    </div>
+
+      {/* Audit table */}
+      <div className="bg-surface-container-lowest rounded-3xl border border-outline-variant/15 shadow-ambient overflow-hidden">
+        {filtered.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-20 text-on-surface-variant">
+            <span className="material-symbols-outlined text-4xl mb-3 opacity-40">gavel</span>
+            <p className="text-sm">No audit entries yet — run the agent to generate activity.</p>
+          </div>
+        ) : (
+          <table className="w-full text-left">
+            <thead>
+              <tr className="text-[10px] uppercase tracking-widest font-bold text-on-surface-variant border-b border-surface-container">
+                <th className="py-4 px-6">Time</th>
+                <th className="py-4">Agent</th>
+                <th className="py-4">Description</th>
+                <th className="py-4 hidden lg:table-cell">Tool</th>
+                <th className="py-4 hidden lg:table-cell">Confidence</th>
+                <th className="py-4 pr-6 text-right">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((entry) => (
+                <>
+                  <tr
+                    key={entry.id}
+                    className="border-b border-surface-container last:border-0 hover:bg-surface-container-low/50 transition-colors cursor-pointer"
+                    onClick={() => toggleExpand(entry.id)}
+                  >
+                    <td className="py-4 px-6 text-xs text-on-surface-variant font-mono tabular-nums whitespace-nowrap">
+                      {formatTimestamp(entry.timestamp)}
+                    </td>
+                    <td className="py-4 pr-4">
+                      <span
+                        className={cn(
+                          "text-[10px] font-bold px-2 py-1 rounded-full",
+                          agentBadgeColors[entry.agent]
+                        )}
+                      >
+                        {entry.agent}
+                      </span>
+                    </td>
+                    <td className="py-4 pr-4 text-sm text-on-surface max-w-xs">
+                      {entry.description}
+                    </td>
+                    <td className="py-4 pr-4 hidden lg:table-cell">
+                      <span className="text-xs font-mono text-secondary">{entry.tool_called}()</span>
+                    </td>
+                    <td className="py-4 pr-4 hidden lg:table-cell">
+                      <span className={cn("text-xs font-semibold", confidenceColor(entry.confidence))}>
+                        {Math.round(entry.confidence * 100)}%
+                      </span>
+                    </td>
+                    <td className="py-4 pr-6 text-right">
+                      <div className="flex items-center justify-end gap-4">
+                        <span className={cn("text-xs font-semibold", statusColors[entry.status])}>
+                          {entry.status}
+                        </span>
+                        <span
+                          className="material-symbols-outlined text-on-surface-variant"
+                          style={{ fontSize: "16px" }}
+                        >
+                          {expanded.has(entry.id) ? "expand_less" : "expand_more"}
+                        </span>
+                      </div>
+                    </td>
+                  </tr>
+
+                  {/* Expanded reasoning row */}
+                  {expanded.has(entry.id) && (
+                    <tr
+                      key={`${entry.id}-expanded`}
+                      className="border-b border-surface-container bg-surface-container-low/30 animate-fade-in"
+                    >
+                      <td colSpan={6} className="px-6 pb-6 pt-4">
+                        <div className="grid grid-cols-3 gap-4">
+                          <div className="col-span-1">
+                            <p className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant mb-2">
+                              Gemini Reasoning
+                            </p>
+                            <p className="text-xs text-on-surface-variant leading-relaxed bg-surface-container rounded-xl p-3">
+                              {entry.reasoning || "No reasoning captured."}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant mb-2">
+                              Tool Params
+                            </p>
+                            <pre className="bg-surface-container rounded-xl p-3 text-xs text-secondary font-mono overflow-auto">
+                              {JSON.stringify(entry.tool_params, null, 2)}
+                            </pre>
+                          </div>
+                          <div>
+                            <p className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant mb-2">
+                              Tool Result
+                            </p>
+                            <pre className="bg-surface-container rounded-xl p-3 text-xs text-status-healthy font-mono overflow-auto">
+                              {JSON.stringify(entry.tool_result, null, 2)}
+                            </pre>
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+                </>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </main>
   );
 }

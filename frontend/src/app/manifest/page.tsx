@@ -3,7 +3,6 @@
 import { useState, useCallback } from "react";
 import CodeMirror from "@uiw/react-codemirror";
 import { yaml } from "@codemirror/lang-yaml";
-import { oneDark } from "@codemirror/theme-one-dark";
 import { parse } from "yaml";
 import { toast } from "sonner";
 
@@ -56,103 +55,127 @@ export default function ManifestPage() {
         body: JSON.stringify({ user_id: USER_ID, manifest_yaml: code }),
       });
       if (res.ok) {
-        toast.success("manifest saved — agent will enforce on next cycle");
+        toast.success("Manifest saved — agent will enforce on next cycle");
       } else {
-        toast.error("failed to save manifest");
+        toast.error("Failed to save manifest");
       }
     } catch {
-      toast.error("connection error");
+      toast.error("Connection error");
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <div className="p-6">
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-lg font-bold text-white">life.manifest</h1>
-          <p className="text-xs text-gray-500 mt-0.5">
-            declare desired state — agents enforce it continuously
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          {parseError && (
-            <span className="text-xs text-red-accent border border-red-accent/30 px-2 py-1 rounded">
-              ✕ yaml error
-            </span>
-          )}
-          {!parseError && (
-            <span className="text-xs text-green-accent border border-green-accent/30 px-2 py-1 rounded">
-              ✓ valid yaml
-            </span>
-          )}
-          <button
-            onClick={handleSave}
-            disabled={saving || !!parseError}
-            className="bg-green-accent text-black text-sm font-bold px-5 py-2 rounded-lg hover:bg-green-dim transition disabled:opacity-50"
-          >
-            {saving ? "saving..." : "save manifest"}
-          </button>
+    <main className="pt-10 pb-16 px-12 min-h-screen">
+      {/* Page header */}
+      <div className="mb-8">
+        <span className="text-xs font-bold uppercase tracking-widest text-primary mb-3 block">
+          Declarative Configuration
+        </span>
+        <div className="flex items-end justify-between">
+          <div>
+            <h1 className="text-4xl font-extrabold tracking-tighter text-on-surface leading-none mb-2">
+              life.manifest
+            </h1>
+            <p className="text-base text-on-surface-variant">
+              Declare desired state — agents enforce it continuously.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-3">
+            {parseError ? (
+              <span className="flex items-center gap-1.5 text-xs font-semibold text-status-violation bg-status-violation-bg border border-status-violation-border px-3 py-1.5 rounded-full">
+                <span className="material-symbols-outlined" style={{ fontSize: "14px" }}>error</span>
+                YAML Error
+              </span>
+            ) : (
+              <span className="flex items-center gap-1.5 text-xs font-semibold text-status-healthy bg-status-healthy-bg border border-status-healthy-border px-3 py-1.5 rounded-full">
+                <span className="material-symbols-outlined" style={{ fontSize: "14px" }}>check_circle</span>
+                Valid YAML
+              </span>
+            )}
+            <button
+              onClick={handleSave}
+              disabled={saving || !!parseError}
+              className="flex items-center gap-2 bg-gradient-to-b from-primary to-primary-container text-on-primary text-sm font-semibold px-5 py-2.5 rounded-xl shadow-primary-glow hover:shadow-none transition-all disabled:opacity-50"
+            >
+              {saving ? (
+                "Saving..."
+              ) : (
+                <>
+                  <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>save</span>
+                  Save Manifest
+                </>
+              )}
+            </button>
+          </div>
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-6 h-[calc(100vh-12rem)]">
-        {/* Editor */}
+      {/* Editor + parsed view */}
+      <div className="grid grid-cols-2 gap-6 h-[calc(100vh-14rem)]">
+        {/* Editor panel */}
         <div className="flex flex-col">
-          <div className="text-[10px] text-gray-500 uppercase tracking-widest mb-2">
-            editor
-          </div>
-          <div className="flex-1 border border-border rounded-lg overflow-hidden">
+          <p className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant mb-2">
+            Editor
+          </p>
+          <div className="flex-1 rounded-3xl overflow-hidden border border-outline-variant/15 shadow-ambient">
             <CodeMirror
               value={code}
               height="100%"
               extensions={[yaml()]}
-              theme={oneDark}
               onChange={handleChange}
               style={{ height: "100%", fontSize: "13px" }}
+              theme="light"
+              basicSetup={{
+                lineNumbers: true,
+                foldGutter: true,
+                highlightActiveLine: true,
+              }}
             />
           </div>
         </div>
 
-        {/* Parsed visualization */}
+        {/* Parsed visualization panel */}
         <div className="flex flex-col">
-          <div className="text-[10px] text-gray-500 uppercase tracking-widest mb-2">
-            parsed constraints
-          </div>
-          <div className="flex-1 border border-border rounded-lg bg-surface p-4 overflow-auto">
+          <p className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant mb-2">
+            Parsed Constraints
+          </p>
+          <div className="flex-1 rounded-3xl border border-outline-variant/15 shadow-ambient bg-surface-container-lowest p-6 overflow-auto">
             {parseError ? (
-              <div className="text-red-accent text-xs">{parseError}</div>
+              <div className="flex items-start gap-3 text-sm text-status-violation">
+                <span className="material-symbols-outlined shrink-0" style={{ fontSize: "18px" }}>error</span>
+                <span className="font-mono text-xs leading-relaxed">{parseError}</span>
+              </div>
             ) : (
               <ConstraintTree obj={parsed} depth={0} />
             )}
           </div>
         </div>
       </div>
-    </div>
+    </main>
   );
 }
 
 function ConstraintTree({ obj, depth }: { obj: unknown; depth: number }) {
   if (typeof obj !== "object" || obj === null) {
     return (
-      <span className="text-green-accent font-mono text-xs">
-        {String(obj)}
-      </span>
+      <span className="text-status-healthy font-mono text-xs font-semibold">{String(obj)}</span>
     );
   }
 
   return (
-    <div className={depth > 0 ? "ml-4 border-l border-border pl-3" : ""}>
+    <div className={depth > 0 ? "ml-5 border-l-2 border-surface-container pl-4 mt-1" : ""}>
       {Object.entries(obj as Record<string, unknown>).map(([key, value]) => (
-        <div key={key} className="py-1">
-          <span className="text-amber-accent text-xs font-mono">{key}</span>
+        <div key={key} className="py-1.5">
+          <span className="text-secondary text-xs font-semibold font-mono">{key}</span>
           {typeof value === "object" && value !== null ? (
             <ConstraintTree obj={value} depth={depth + 1} />
           ) : (
             <>
-              <span className="text-gray-500 text-xs mx-1">:</span>
-              <span className="text-green-accent text-xs font-mono">{String(value)}</span>
+              <span className="text-on-surface-variant text-xs mx-2">:</span>
+              <span className="text-status-healthy text-xs font-mono font-semibold">{String(value)}</span>
             </>
           )}
         </div>

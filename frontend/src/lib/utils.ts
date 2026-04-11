@@ -14,7 +14,7 @@ export function formatTimestamp(ts: string): string {
 }
 
 export function confidenceColor(confidence: number): string {
-  if (confidence >= 0.8) return "text-green-accent";
-  if (confidence >= 0.6) return "text-amber-accent";
-  return "text-red-accent";
+  if (confidence >= 0.8) return "text-status-healthy";
+  if (confidence >= 0.6) return "text-status-warning";
+  return "text-status-violation";
 }

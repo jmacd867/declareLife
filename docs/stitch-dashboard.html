@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            "colors": {
+                    "on-background": "#151c27",
+                    "inverse-on-surface": "#ebf1ff",
+                    "secondary-container": "#6f97ff",
+                    "surface-container": "#e7eefe",
+                    "primary": "#0058be",
+                    "on-error": "#ffffff",
+                    "outline-variant": "#c2c6d6",
+                    "surface-bright": "#f9f9ff",
+                    "on-primary": "#ffffff",
+                    "on-tertiary-fixed-variant": "#414751",
+                    "on-secondary": "#ffffff",
+                    "surface-container-lowest": "#ffffff",
+                    "surface-container-high": "#e2e8f8",
+                    "background": "#f9f9ff",
+                    "outline": "#727785",
+                    "on-primary-container": "#fefcff",
+                    "inverse-surface": "#2a313d",
+                    "surface-dim": "#d3daea",
+                    "error": "#ba1a1a",
+                    "primary-container": "#2170e4",
+                    "on-secondary-container": "#002e79",
+                    "surface-variant": "#dce2f3",
+                    "tertiary": "#575c66",
+                    "surface-container-low": "#f0f3ff",
+                    "on-tertiary": "#ffffff",
+                    "inverse-primary": "#adc6ff",
+                    "surface-container-highest": "#dce2f3",
+                    "primary-fixed-dim": "#adc6ff",
+                    "secondary-fixed": "#dae2ff",
+                    "surface": "#f9f9ff",
+                    "on-surface-variant": "#424754",
+                    "tertiary-fixed": "#dde2ee",
+                    "primary-fixed": "#d8e2ff",
+                    "on-tertiary-fixed": "#161c24",
+                    "secondary-fixed-dim": "#b2c5ff",
+                    "tertiary-fixed-dim": "#c1c7d2",
+                    "on-secondary-fixed-variant": "#0040a2",
+                    "on-tertiary-container": "#fdfcff",
+                    "on-error-container": "#93000a",
+                    "surface-tint": "#005ac2",
+                    "on-surface": "#151c27",
+                    "on-secondary-fixed": "#001848",
+                    "on-primary-fixed": "#001a42",
+                    "on-primary-fixed-variant": "#004395",
+                    "secondary": "#2959bd",
+                    "error-container": "#ffdad6",
+                    "tertiary-container": "#6f757f"
+            },
+            "borderRadius": {
+                    "DEFAULT": "0.25rem",
+                    "lg": "0.5rem",
+                    "xl": "0.75rem",
+                    "full": "9999px"
+            },
+            "fontFamily": {
+                    "headline": ["Inter"],
+                    "body": ["Inter"],
+                    "label": ["Inter"]
+            }
+          },
+        },
+      }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        body { font-family: 'Inter', sans-serif; }
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+        }
+    </style>
+</head>
+<body class="bg-surface text-on-surface antialiased overflow-x-hidden">
+<!-- SideNavBar (Shared Component) -->
+<aside class="h-full w-64 fixed left-0 top-0 bg-slate-50/80 backdrop-blur-md flex flex-col p-6 space-y-8 shadow-[0_20px_50px_rgba(21,28,39,0.05)] z-50">
+<div class="flex items-center space-x-3">
+<div class="w-10 h-10 rounded-xl bg-primary-container flex items-center justify-center text-white shadow-lg">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">auto_awesome</span>
+</div>
+<div>
+<h1 class="text-xl font-bold tracking-tighter text-slate-900">Curator AI</h1>
+<p class="text-[10px] uppercase tracking-widest font-bold text-blue-600">System Active</p>
+</div>
+</div>
+<nav class="flex-1 space-y-2">
+<a class="flex items-center space-x-3 p-3 rounded-xl text-blue-600 font-bold border-r-2 border-blue-600 transition-all duration-300 ease-in-out" href="#">
+<span class="material-symbols-outlined">dashboard</span>
+<span class="font-inter tracking-tight headline-sm">Dashboard</span>
+</a>
+<a class="flex items-center space-x-3 p-3 rounded-xl text-slate-500 font-medium hover:text-slate-900 hover:bg-slate-200/50 transition-all duration-300 ease-in-out" href="#">
+<span class="material-symbols-outlined">auto_awesome</span>
+<span class="font-inter tracking-tight headline-sm">Manifest</span>
+</a>
+<a class="flex items-center space-x-3 p-3 rounded-xl text-slate-500 font-medium hover:text-slate-900 hover:bg-slate-200/50 transition-all duration-300 ease-in-out" href="#">
+<span class="material-symbols-outlined">gavel</span>
+<span class="font-inter tracking-tight headline-sm">Audit</span>
+</a>
+<a class="flex items-center space-x-3 p-3 rounded-xl text-slate-500 font-medium hover:text-slate-900 hover:bg-slate-200/50 transition-all duration-300 ease-in-out" href="#">
+<span class="material-symbols-outlined">settings</span>
+<span class="font-inter tracking-tight headline-sm">Settings</span>
+</a>
+</nav>
+<div class="pt-6 border-t border-slate-100">
+<div class="flex items-center space-x-3">
+<img alt="Agentic System Avatar" class="w-8 h-8 rounded-full bg-surface-container-high" data-alt="minimalist user avatar profile picture in soft blue tones with professional lighting" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBqZ-3QJ8C2gBNXGiqT3BLd3gWB__zkiQHB4ZDRuyaqdezCR8YhmsVd3CuyQLsUlI7i5wLN07V58X9Zj-ZnNL3_LRT2qsce0XYiqSAaC5gxgci5V5IoM8toW1jEufyJOfdd3tpOesPHJ1-Nx-6VzpPUNtTkbqQoP1ru79CWi4mRUhXCkGh4spCkC7mczMObZCn3gnzaqOFCg8Z7fDsnycTDZm5qG33Jf9Cwjlanp1rHOV0qzClW9KkVZS8M0az3rpiaVIVMRIAuZOc"/>
+<div class="overflow-hidden">
+<p class="text-xs font-bold truncate">Admin Session</p>
+<p class="text-[10px] text-on-surface-variant">ID: 882-SYS</p>
+</div>
+</div>
+</div>
+</aside>
+<!-- TopNavBar (Shared Component) -->
+<header class="fixed top-0 right-0 w-[calc(100%-16rem)] h-16 bg-white/70 backdrop-blur-xl flex justify-between items-center px-8 z-40">
+<div class="flex items-center space-x-4">
+<div class="relative group">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-blue-600 transition-colors">search</span>
+<input class="bg-surface-container-low border-none rounded-full py-2 pl-10 pr-4 text-sm w-64 focus:ring-2 focus:ring-blue-100 transition-all outline-none" placeholder="Search parameters..." type="text"/>
+</div>
+</div>
+<div class="flex items-center space-x-6">
+<button class="text-slate-400 hover:text-blue-500 scale-95 active:scale-100 transition-all">
+<span class="material-symbols-outlined">sensors</span>
+</button>
+<button class="text-slate-400 hover:text-blue-500 scale-95 active:scale-100 transition-all relative">
+<span class="material-symbols-outlined">notifications</span>
+<span class="absolute -top-1 -right-1 w-2 h-2 bg-error rounded-full"></span>
+</button>
+<button class="text-slate-400 hover:text-blue-500 scale-95 active:scale-100 transition-all">
+<span class="material-symbols-outlined">account_circle</span>
+</button>
+</div>
+</header>
+<!-- Main Content Canvas -->
+<main class="ml-64 pt-24 pb-12 px-12 min-h-screen">
+<!-- Hero Section: "The Digital Curator" style -->
+<section class="mb-12 relative">
+<div class="max-w-4xl">
+<span class="text-sm font-semibold label-md uppercase tracking-widest text-primary mb-4 block">System Protocol: declare { life }</span>
+<h1 class="text-6xl font-extrabold tracking-tighter text-on-surface mb-6 leading-none">
+                    Equilibrium <span class="text-transparent bg-clip-text bg-gradient-to-r from-primary to-secondary">Established.</span>
+</h1>
+<p class="text-xl text-on-surface-variant max-w-2xl leading-relaxed mb-8">
+                    Your agentic ecosystem is currently operating within optimal parameters. Three minor architectural drifts have been isolated for your review.
+                </p>
+<div class="flex items-center space-x-4">
+<button class="bg-gradient-to-b from-primary to-primary-container text-white px-8 py-4 rounded-xl font-semibold shadow-lg hover:shadow-primary/20 transition-all flex items-center space-x-2">
+<span>Apply Critical Fixes</span>
+<span class="material-symbols-outlined text-lg">bolt</span>
+</button>
+<button class="bg-surface-container-high text-on-surface px-8 py-4 rounded-xl font-semibold hover:bg-surface-container-highest transition-all">
+                        View Log Manifest
+                    </button>
+</div>
+</div>
+<!-- Floating Status Card (Signature Component) -->
+<div class="absolute top-0 right-0 glass-panel p-8 rounded-3xl shadow-[0_20px_50px_rgba(21,28,39,0.05)] border border-outline-variant/15 w-80">
+<div class="flex items-center justify-between mb-6">
+<span class="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Live Monitoring</span>
+<span class="flex h-3 w-3 relative">
+<span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
+<span class="relative inline-flex rounded-full h-3 w-3 bg-primary"></span>
+</span>
+</div>
+<div class="space-y-6">
+<div>
+<div class="flex justify-between text-sm mb-2">
+<span class="text-on-surface-variant">Resource Load</span>
+<span class="font-bold">24%</span>
+</div>
+<div class="h-1.5 w-full bg-surface-container-low rounded-full overflow-hidden">
+<div class="h-full bg-primary w-[24%]"></div>
+</div>
+</div>
+<div>
+<div class="flex justify-between text-sm mb-2">
+<span class="text-on-surface-variant">Cognitive Drift</span>
+<span class="font-bold text-error">0.042%</span>
+</div>
+<div class="h-1.5 w-full bg-surface-container-low rounded-full overflow-hidden">
+<div class="h-full bg-error w-[4.2%]"></div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Bento Grid Content -->
+<div class="grid grid-cols-12 gap-8">
+<!-- Current State (Large Card) -->
+<div class="col-span-8 bg-surface-container-lowest rounded-3xl p-8 border border-outline-variant/15 shadow-[0_20px_50px_rgba(21,28,39,0.02)]">
+<div class="flex justify-between items-start mb-10">
+<div>
+<h2 class="text-2xl font-bold tracking-tight mb-1">Current State Architecture</h2>
+<p class="text-on-surface-variant">Visualizing real-time agentic connections and load balance.</p>
+</div>
+<button class="text-primary font-semibold text-sm hover:underline">Download Map</button>
+</div>
+<div class="relative h-80 bg-surface-container-low rounded-2xl overflow-hidden group">
+<img class="w-full h-full object-cover opacity-80 mix-blend-multiply transition-transform duration-700 group-hover:scale-105" data-alt="abstract geometric visualization of neural network pathways in soft blue and lavender tones with digital bokeh effects" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBZ7RKwErqdm64u6wiDVtxI5vWAVSlcns7w8_ml0rFSF0KRWV8WAL1K_nFvkks5hQlMMRcO0S6WpoaOXoxgyRdJwTbDJJQgPVuJiOYZlMytk1C9_6z1ttueoM4sxtphKJO-g7zVYT3fS1kENViIdZycY5phr_IKgNs4KVazd4J6Mqy51v_SAMhz6QJfuzlDSnGwiYV8graFvtvq1_z2-kJn1OFogNd6aDpLFFTwpWENQefzcOqW-ZPV74k8LWvSswAgaCuGVVqRLTs"/>
+<div class="absolute inset-0 bg-gradient-to-t from-surface-container-low via-transparent to-transparent"></div>
+<div class="absolute bottom-6 left-6 right-6 flex justify-between items-end">
+<div class="flex space-x-2">
+<span class="px-3 py-1 bg-white/80 backdrop-blur-sm rounded-full text-[10px] font-bold uppercase tracking-tighter">Node-Alpha: Stable</span>
+<span class="px-3 py-1 bg-white/80 backdrop-blur-sm rounded-full text-[10px] font-bold uppercase tracking-tighter">Node-Omega: Active</span>
+</div>
+<div class="text-right">
+<p class="text-4xl font-black text-on-surface tracking-tighter">99.98%</p>
+<p class="text-[10px] uppercase font-bold text-primary tracking-widest">Integrity Index</p>
+</div>
+</div>
+</div>
+</div>
+<!-- Detected Deviations (Column Card) -->
+<div class="col-span-4 space-y-8">
+<div class="bg-surface-container-lowest rounded-3xl p-8 border border-outline-variant/15">
+<h3 class="text-lg font-bold mb-6 flex items-center">
+<span class="material-symbols-outlined text-error mr-2">warning</span>
+                        Detected Deviations
+                    </h3>
+<div class="space-y-6">
+<div class="flex items-start space-x-4">
+<div class="w-2 h-2 rounded-full bg-error mt-2"></div>
+<div>
+<p class="font-semibold text-sm">Policy Drift: Life Symmetry</p>
+<p class="text-xs text-on-surface-variant">Agent #402 reported excessive task density in sub-module B.</p>
+</div>
+</div>
+<div class="flex items-start space-x-4">
+<div class="w-2 h-2 rounded-full bg-secondary-container mt-2"></div>
+<div>
+<p class="font-semibold text-sm">Threshold Warning</p>
+<p class="text-xs text-on-surface-variant">Memory cache approaching 85% of allocated volume.</p>
+</div>
+</div>
+<div class="flex items-start space-x-4">
+<div class="w-2 h-2 rounded-full bg-primary mt-2"></div>
+<div>
+<p class="font-semibold text-sm">Optimization Suggestion</p>
+<p class="text-xs text-on-surface-variant">Latency could be reduced by 12ms via regional routing.</p>
+</div>
+</div>
+</div>
+<button class="w-full mt-8 py-3 rounded-xl bg-surface-container-high text-sm font-bold hover:bg-surface-container-highest transition-all">
+                        Analyze All Drifts
+                    </button>
+</div>
+<!-- Status Summary -->
+<div class="bg-primary text-white rounded-3xl p-8 relative overflow-hidden shadow-xl shadow-primary/20">
+<div class="relative z-10">
+<p class="text-[10px] uppercase tracking-widest font-bold opacity-60 mb-2">Automated Oversight</p>
+<h4 class="text-xl font-bold mb-4">Your AI curator has prevented 14 violations today.</h4>
+<span class="material-symbols-outlined text-4xl opacity-40">verified_user</span>
+</div>
+<div class="absolute -right-10 -bottom-10 w-40 h-40 bg-white/10 rounded-full blur-3xl"></div>
+</div>
+</div>
+<!-- Recent Actions (Bottom Wide Card) -->
+<div class="col-span-12 bg-white rounded-3xl p-8 border border-outline-variant/15 shadow-[0_20px_50px_rgba(21,28,39,0.02)]">
+<div class="flex justify-between items-center mb-8">
+<h3 class="text-xl font-bold tracking-tight">Recent Actions Log</h3>
+<div class="flex space-x-2">
+<button class="p-2 rounded-lg hover:bg-surface-container-low transition-colors">
+<span class="material-symbols-outlined">filter_list</span>
+</button>
+<button class="p-2 rounded-lg hover:bg-surface-container-low transition-colors">
+<span class="material-symbols-outlined">download</span>
+</button>
+</div>
+</div>
+<div class="overflow-x-auto">
+<table class="w-full text-left">
+<thead>
+<tr class="text-[10px] uppercase tracking-widest font-bold text-on-surface-variant border-b border-surface-container-low">
+<th class="pb-4 px-2">Action Taken</th>
+<th class="pb-4">Trigger</th>
+<th class="pb-4">Status</th>
+<th class="pb-4">Timestamp</th>
+<th class="pb-4 text-right">Impact</th>
+</tr>
+</thead>
+<tbody class="text-sm">
+<tr class="group hover:bg-surface-container-lowest transition-colors">
+<td class="py-5 px-2 flex items-center space-x-3">
+<div class="w-8 h-8 rounded-lg bg-surface-container-low flex items-center justify-center">
+<span class="material-symbols-outlined text-sm">auto_fix_high</span>
+</div>
+<span class="font-semibold">Redundancy Re-indexing</span>
+</td>
+<td class="py-5 text-on-surface-variant">Cognitive Overlap Detected</td>
+<td class="py-5">
+<span class="px-2 py-1 bg-secondary-fixed text-on-secondary-fixed-variant rounded-full text-[10px] font-bold">Resolved</span>
+</td>
+<td class="py-5 text-on-surface-variant font-mono">14:02:11 GMT</td>
+<td class="py-5 text-right font-bold text-primary">+12.4% CPU</td>
+</tr>
+<tr class="group hover:bg-surface-container-lowest transition-colors">
+<td class="py-5 px-2 flex items-center space-x-3">
+<div class="w-8 h-8 rounded-lg bg-surface-container-low flex items-center justify-center">
+<span class="material-symbols-outlined text-sm">shield</span>
+</div>
+<span class="font-semibold">Protocol Hardening</span>
+</td>
+<td class="py-5 text-on-surface-variant">Unauthorized Endpoint Ping</td>
+<td class="py-5">
+<span class="px-2 py-1 bg-secondary-fixed text-on-secondary-fixed-variant rounded-full text-[10px] font-bold">Resolved</span>
+</td>
+<td class="py-5 text-on-surface-variant font-mono">12:45:00 GMT</td>
+<td class="py-5 text-right font-bold text-primary">Neutral</td>
+</tr>
+<tr class="group hover:bg-surface-container-lowest transition-colors">
+<td class="py-5 px-2 flex items-center space-x-3">
+<div class="w-8 h-8 rounded-lg bg-surface-container-low flex items-center justify-center">
+<span class="material-symbols-outlined text-sm">history</span>
+</div>
+<span class="font-semibold">State Rollback [Node-4]</span>
+</td>
+<td class="py-5 text-on-surface-variant">Logical Loop Timeout</td>
+<td class="py-5">
+<span class="px-2 py-1 bg-secondary-fixed text-on-secondary-fixed-variant rounded-full text-[10px] font-bold">Resolved</span>
+</td>
+<td class="py-5 text-on-surface-variant font-mono">11:20:45 GMT</td>
+<td class="py-5 text-right font-bold text-error">-22ms Lag</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</main>
+<!-- Global FAB -->
+<div class="fixed bottom-8 right-8 z-50">
+<button class="w-16 h-16 rounded-full bg-primary text-white shadow-2xl flex items-center justify-center hover:scale-110 active:scale-95 transition-transform group">
+<span class="material-symbols-outlined group-hover:rotate-90 transition-transform">add</span>
+</button>
+</div>
+</body></html>
