@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { collection, onSnapshot, query, orderBy, limit, where } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { cn } from "@/lib/utils";
 import ConstraintCard from "@/components/ConstraintCard";
 import AgentFeed from "@/components/AgentFeed";
 import PlanApplyModal from "@/components/PlanApplyModal";
@@ -12,7 +13,6 @@ import type { ConstraintCard as ConstraintCardType, AuditEntry, Plan, IncomingIn
 const API = process.env.NEXT_PUBLIC_API_URL;
 const USER_ID = "demo_user";
 
-// Demo seed constraints — will be replaced by real Firestore data
 const SEED_CONSTRAINTS: ConstraintCardType[] = [
   { key: "sleep", label: "Sleep Duration", desired: "≥ 7h", actual: "5.8h", status: "violation" },
   { key: "meetings", label: "No Early Meetings", desired: "after 10:00", actual: "8:30am booked", status: "violation" },
@@ -87,9 +87,7 @@ export default function Dashboard() {
     const unsub = onSnapshot(collection(db, "current_state"), (snap) => {
       if (!snap.empty) {
         const data = snap.docs[0].data();
-        if (data.constraints) {
-          setConstraints(data.constraints);
-        }
+        if (data.constraints) setConstraints(data.constraints);
       }
     });
     return unsub;
@@ -103,13 +101,11 @@ export default function Dashboard() {
       const source = new EventSource(`${API}/api/run-cycle?user_id=${USER_ID}`);
 
       source.addEventListener("tool_call", (e) => {
-        const data = JSON.parse(e.data);
-        console.log("tool_call", data);
+        console.log("tool_call", JSON.parse(e.data));
       });
 
       source.addEventListener("violation_detected", (e) => {
-        const data = JSON.parse(e.data);
-        console.log("violation", data);
+        console.log("violation", JSON.parse(e.data));
       });
 
       source.addEventListener("plan_ready", () => {
@@ -137,13 +133,10 @@ export default function Dashboard() {
       body: JSON.stringify({ user_id: USER_ID, approve_all: true }),
     });
     if (res.ok) {
-      // Animate all cards to healthy
       const keys = constraints.map((c) => c.key);
       setAnimatingCards(new Set(keys));
       setTimeout(() => {
-        setConstraints((prev) =>
-          prev.map((c) => ({ ...c, status: "healthy" as const }))
-        );
+        setConstraints((prev) => prev.map((c) => ({ ...c, status: "healthy" as const })));
         setAnimatingCards(new Set());
       }, 600);
     }
@@ -172,64 +165,229 @@ export default function Dashboard() {
   };
 
   const violationCount = constraints.filter((c) => c.status === "violation").length;
+  const warningCount = constraints.filter((c) => c.status === "warning").length;
   const healthyCount = constraints.filter((c) => c.status === "healthy").length;
+  const isAllHealthy = healthyCount === constraints.length;
+  const deviations = constraints.filter((c) => c.status !== "healthy");
 
   return (
-    <div className="p-6 space-y-6">
-      {/* Status bar */}
-      <div className="flex items-center justify-between">
-        <div className="space-y-1">
-          <h1 className="text-lg font-bold text-white">
-            life infrastructure status
+    <main className="pt-10 pb-16 px-12 min-h-screen">
+      {/* Hero section */}
+      <section className="mb-10 relative">
+        <div className="max-w-2xl">
+          <span className="text-xs font-bold uppercase tracking-widest text-primary mb-4 block">
+            System Protocol: declare &#123; life &#125;
+          </span>
+          <h1 className="text-5xl font-extrabold tracking-tighter text-on-surface mb-4 leading-none">
+            {isAllHealthy
+              ? "Equilibrium Established."
+              : violationCount > 0
+              ? `${violationCount} Drift${violationCount !== 1 ? "s" : ""} Detected.`
+              : "Minor Deviations."}
           </h1>
-          <div className="flex items-center gap-4 text-xs text-gray-500">
-            <span>
-              <span className="text-green-accent font-bold">{healthyCount}</span> SLOs met
-            </span>
-            <span>
-              <span className="text-red-accent font-bold">{violationCount}</span> violations
-            </span>
-            <span>last run: {new Date().toLocaleTimeString()}</span>
+          <p className="text-base text-on-surface-variant leading-relaxed mb-8 max-w-xl">
+            {isAllHealthy
+              ? "Your life infrastructure is operating within all declared parameters. All SLOs are met."
+              : `${healthyCount} of ${constraints.length} SLOs met. ${deviations.length} constraint${deviations.length !== 1 ? "s require" : " requires"} attention.`}
+          </p>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={runAgentCycle}
+              disabled={isRunning}
+              className="flex items-center gap-2 bg-gradient-to-b from-primary to-primary-container text-on-primary text-sm font-semibold px-6 py-3 rounded-xl shadow-primary-glow hover:shadow-none transition-all disabled:opacity-60"
+            >
+              {isRunning ? (
+                <>
+                  <span className="flex h-2 w-2 relative">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75" />
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-white" />
+                  </span>
+                  Running...
+                </>
+              ) : (
+                <>
+                  <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>bolt</span>
+                  Run Agent Cycle
+                </>
+              )}
+            </button>
+            <button
+              onClick={playMorningBriefing}
+              className="flex items-center gap-2 text-sm font-medium text-on-surface-variant bg-surface-container-high hover:bg-surface-container-highest px-5 py-3 rounded-xl transition-all"
+            >
+              <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>volume_up</span>
+              Morning Briefing
+            </button>
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
-          <button
-            onClick={playMorningBriefing}
-            className="text-xs border border-border text-gray-400 px-3 py-2 rounded-lg hover:border-amber-accent/40 hover:text-amber-accent transition"
-          >
-            ▶ morning briefing
-          </button>
-          <button
-            onClick={runAgentCycle}
-            disabled={isRunning}
-            className="flex items-center gap-2 bg-green-accent text-black text-sm font-bold px-5 py-2 rounded-lg hover:bg-green-dim transition disabled:opacity-60"
-          >
-            {isRunning ? (
-              <>
-                <span className="w-2 h-2 rounded-full bg-black status-pulse" />
-                running...
-              </>
-            ) : (
-              "▶ run agent"
+        {/* Floating live monitoring card */}
+        <div className="absolute top-0 right-0 glass-panel p-6 rounded-3xl shadow-ambient border border-outline-variant/15 w-72">
+          <div className="flex items-center justify-between mb-5">
+            <span className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">
+              Live Monitoring
+            </span>
+            <span className="flex h-2.5 w-2.5 relative">
+              {isStreaming && (
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75" />
+              )}
+              <span
+                className={cn(
+                  "relative inline-flex rounded-full h-2.5 w-2.5",
+                  isStreaming ? "bg-primary" : isAllHealthy ? "bg-status-healthy" : "bg-status-violation"
+                )}
+              />
+            </span>
+          </div>
+
+          <div className="space-y-5">
+            <div>
+              <div className="flex justify-between text-sm mb-2">
+                <span className="text-on-surface-variant">SLOs Met</span>
+                <span className="font-bold text-on-surface">
+                  {healthyCount}/{constraints.length}
+                </span>
+              </div>
+              <div className="h-1.5 w-full bg-surface-container rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-status-healthy rounded-full transition-all duration-700"
+                  style={{ width: `${constraints.length ? (healthyCount / constraints.length) * 100 : 0}%` }}
+                />
+              </div>
+            </div>
+
+            <div>
+              <div className="flex justify-between text-sm mb-2">
+                <span className="text-on-surface-variant">Active Violations</span>
+                <span
+                  className={cn(
+                    "font-bold",
+                    violationCount > 0 ? "text-status-violation" : "text-status-healthy"
+                  )}
+                >
+                  {violationCount}
+                </span>
+              </div>
+              <div className="h-1.5 w-full bg-surface-container rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-error rounded-full transition-all duration-700"
+                  style={{ width: `${constraints.length ? (violationCount / constraints.length) * 100 : 0}%` }}
+                />
+              </div>
+            </div>
+
+            {warningCount > 0 && (
+              <div>
+                <div className="flex justify-between text-sm mb-2">
+                  <span className="text-on-surface-variant">Warnings</span>
+                  <span className="font-bold text-status-warning">{warningCount}</span>
+                </div>
+                <div className="h-1.5 w-full bg-surface-container rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-status-warning rounded-full transition-all duration-700"
+                    style={{ width: `${(warningCount / constraints.length) * 100}%` }}
+                  />
+                </div>
+              </div>
             )}
-          </button>
+          </div>
+        </div>
+      </section>
+
+      {/* Bento grid */}
+      <div className="grid grid-cols-12 gap-6">
+        {/* SLO status cards — 8 cols */}
+        <div className="col-span-8 bg-surface-container-lowest rounded-3xl p-8 border border-outline-variant/15 shadow-ambient">
+          <div className="flex items-start justify-between mb-6">
+            <div>
+              <h2 className="text-xl font-bold tracking-tight text-on-surface">SLO Status</h2>
+              <p className="text-sm text-on-surface-variant mt-0.5">
+                Declared constraints vs. current reality
+              </p>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            {constraints.map((card) => (
+              <ConstraintCard
+                key={card.key}
+                card={card}
+                animating={animatingCards.has(card.key)}
+              />
+            ))}
+          </div>
+        </div>
+
+        {/* Right column — 4 cols */}
+        <div className="col-span-4 flex flex-col gap-6">
+          {/* Deviations panel */}
+          <div className="bg-surface-container-lowest rounded-3xl p-6 border border-outline-variant/15 shadow-ambient flex-1">
+            <h3 className="text-base font-bold text-on-surface mb-5 flex items-center gap-2">
+              <span
+                className="material-symbols-outlined text-error"
+                style={{ fontSize: "18px" }}
+              >
+                warning
+              </span>
+              Detected Deviations
+            </h3>
+            <div className="space-y-4">
+              {deviations.length === 0 ? (
+                <p className="text-sm text-on-surface-variant">No deviations detected.</p>
+              ) : (
+                deviations.map((c) => (
+                  <div key={c.key} className="flex items-start gap-3">
+                    <div
+                      className={cn(
+                        "w-2 h-2 rounded-full mt-1.5 shrink-0",
+                        c.status === "violation" ? "bg-status-violation" : "bg-status-warning"
+                      )}
+                    />
+                    <div>
+                      <p className="text-sm font-semibold text-on-surface">{c.label}</p>
+                      <p className="text-xs text-on-surface-variant mt-0.5">
+                        Actual: {c.actual}
+                      </p>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+            {deviations.length > 0 && (
+              <button
+                onClick={runAgentCycle}
+                disabled={isRunning}
+                className="w-full mt-6 py-2.5 rounded-xl bg-surface-container-high text-sm font-semibold text-on-surface hover:bg-surface-container-highest transition-all disabled:opacity-50"
+              >
+                {isRunning ? "Running..." : "Analyze & Remediate"}
+              </button>
+            )}
+          </div>
+
+          {/* Oversight summary card */}
+          <div className="bg-primary rounded-3xl p-6 relative overflow-hidden shadow-primary-glow">
+            <div className="relative z-10">
+              <p className="text-[10px] uppercase tracking-widest font-bold text-white/60 mb-2">
+                Automated Oversight
+              </p>
+              <h4 className="text-base font-bold text-white leading-snug mb-3">
+                {healthyCount} of {constraints.length} SLOs continuously enforced.
+              </h4>
+              <span
+                className="material-symbols-outlined text-white/30"
+                style={{ fontSize: "40px" }}
+              >
+                verified_user
+              </span>
+            </div>
+            <div className="absolute -right-8 -bottom-8 w-36 h-36 bg-white/10 rounded-full blur-3xl" />
+          </div>
+        </div>
+
+        {/* Agent feed — full width */}
+        <div className="col-span-12">
+          <AgentFeed entries={auditEntries} isStreaming={isStreaming} />
         </div>
       </div>
-
-      {/* Constraint grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
-        {constraints.map((card) => (
-          <ConstraintCard
-            key={card.key}
-            card={card}
-            animating={animatingCards.has(card.key)}
-          />
-        ))}
-      </div>
-
-      {/* Agent feed */}
-      <AgentFeed entries={auditEntries} isStreaming={isStreaming} />
 
       {/* Plan/Apply modal */}
       {activePlan && (
@@ -247,6 +405,6 @@ export default function Dashboard() {
         invite={incomingInvite}
         onDismiss={() => setIncomingInvite(null)}
       />
-    </div>
+    </main>
   );
 }

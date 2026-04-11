@@ -4,25 +4,25 @@ import { useEffect, useRef } from "react";
 import { cn, formatTimestamp } from "@/lib/utils";
 import type { AuditEntry } from "@/lib/types";
 
-const agentColors: Record<string, string> = {
-  monitoring: "text-blue-accent border-blue-accent/30 bg-blue-accent/10",
-  drift: "text-amber-accent border-amber-accent/30 bg-amber-accent/10",
-  remediation: "text-green-accent border-green-accent/30 bg-green-accent/10",
-  orchestrator: "text-purple-400 border-purple-400/30 bg-purple-400/10",
-};
-
-const statusIcons: Record<string, string> = {
-  pending: "○",
-  approved: "◎",
-  executed: "●",
-  rejected: "✕",
+const agentBadgeColors: Record<string, string> = {
+  monitoring: "bg-primary-fixed text-on-primary-fixed-variant",
+  drift: "bg-secondary-fixed text-on-secondary-fixed-variant",
+  remediation: "bg-status-healthy-bg text-status-healthy-text border border-status-healthy-border",
+  orchestrator: "bg-surface-container text-on-surface-variant",
 };
 
 const statusColors: Record<string, string> = {
-  pending: "text-gray-400",
-  approved: "text-amber-accent",
-  executed: "text-green-accent",
-  rejected: "text-red-accent",
+  pending: "text-on-surface-variant",
+  approved: "text-secondary",
+  executed: "text-status-healthy",
+  rejected: "text-error",
+};
+
+const statusIcons: Record<string, string> = {
+  pending: "schedule",
+  approved: "check_circle",
+  executed: "task_alt",
+  rejected: "cancel",
 };
 
 interface Props {
@@ -38,52 +38,85 @@ export default function AgentFeed({ entries, isStreaming }: Props) {
   }, [entries]);
 
   return (
-    <div className="bg-surface border border-border rounded-lg flex flex-col h-full">
-      <div className="flex items-center justify-between px-4 py-2 border-b border-border">
-        <span className="text-xs text-gray-400 uppercase tracking-widest">agent feed</span>
+    <div className="bg-surface-container-lowest rounded-3xl border border-outline-variant/15 shadow-ambient overflow-hidden">
+      {/* Header */}
+      <div className="flex items-center justify-between px-6 py-4 border-b border-surface-container">
+        <div>
+          <h3 className="text-base font-bold text-on-surface tracking-tight">Recent Agent Activity</h3>
+          <p className="text-xs text-on-surface-variant mt-0.5">
+            {entries.length} actions logged with full reasoning
+          </p>
+        </div>
         {isStreaming && (
-          <span className="flex items-center gap-1.5 text-xs text-green-accent">
-            <span className="w-1.5 h-1.5 rounded-full bg-green-accent status-pulse" />
-            streaming
+          <span className="flex items-center gap-2 text-xs font-semibold text-primary">
+            <span className="flex h-2 w-2 relative">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75" />
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-primary" />
+            </span>
+            Streaming
           </span>
         )}
       </div>
 
-      <div className="flex-1 overflow-y-auto p-3 space-y-1 max-h-64">
+      {/* Feed rows */}
+      <div className="overflow-y-auto max-h-64">
         {entries.length === 0 ? (
-          <div className="text-center text-gray-600 text-xs py-8 cursor-blink">
-            waiting for agent activity
+          <div className="flex items-center justify-center py-12 text-sm text-on-surface-variant">
+            Waiting for agent activity...
           </div>
         ) : (
-          entries.slice(-50).map((entry) => (
-            <div
-              key={entry.id}
-              className="flex items-start gap-2 text-xs animate-fade-in font-mono"
-            >
-              <span className="text-gray-600 tabular-nums shrink-0 pt-0.5">
-                {formatTimestamp(entry.timestamp)}
-              </span>
-              <span
-                className={cn(
-                  "border rounded px-1.5 py-0.5 text-[10px] font-bold uppercase shrink-0",
-                  agentColors[entry.agent] ?? "text-gray-400"
-                )}
-              >
-                {entry.agent}
-              </span>
-              <span className="text-gray-300 flex-1 leading-relaxed">
-                {entry.description}
-              </span>
-              <span
-                className={cn(
-                  "shrink-0 font-bold",
-                  statusColors[entry.status]
-                )}
-              >
-                {statusIcons[entry.status]}
-              </span>
-            </div>
-          ))
+          <table className="w-full text-left">
+            <thead>
+              <tr className="text-[10px] uppercase tracking-widest font-bold text-on-surface-variant border-b border-surface-container-low">
+                <th className="pb-3 pt-4 px-6">Time</th>
+                <th className="pb-3 pt-4">Agent</th>
+                <th className="pb-3 pt-4">Action</th>
+                <th className="pb-3 pt-4 hidden md:table-cell">Tool</th>
+                <th className="pb-3 pt-4 text-right pr-6">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {entries.slice(-50).map((entry) => (
+                <tr
+                  key={entry.id}
+                  className="border-b border-surface-container-low last:border-0 hover:bg-surface-container-lowest/50 transition-colors animate-fade-in"
+                >
+                  <td className="py-3 px-6 text-xs text-on-surface-variant font-mono tabular-nums whitespace-nowrap">
+                    {formatTimestamp(entry.timestamp)}
+                  </td>
+                  <td className="py-3 pr-4">
+                    <span
+                      className={cn(
+                        "text-[10px] font-bold px-2 py-1 rounded-full",
+                        agentBadgeColors[entry.agent] ?? "bg-surface-container text-on-surface-variant"
+                      )}
+                    >
+                      {entry.agent}
+                    </span>
+                  </td>
+                  <td className="py-3 pr-4 text-xs text-on-surface flex-1">
+                    {entry.description}
+                  </td>
+                  <td className="py-3 pr-4 hidden md:table-cell">
+                    <span className="text-[11px] font-mono text-secondary">
+                      {entry.tool_called}()
+                    </span>
+                  </td>
+                  <td className="py-3 pr-6 text-right">
+                    <span className={cn("flex items-center justify-end gap-1 text-xs font-semibold", statusColors[entry.status])}>
+                      <span
+                        className="material-symbols-outlined"
+                        style={{ fontSize: "14px" }}
+                      >
+                        {statusIcons[entry.status]}
+                      </span>
+                      {entry.status}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         )}
         <div ref={bottomRef} />
       </div>

@@ -1,1 +1,48 @@
-*.env
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Environment files
+.env
+.env.local
+.env.*.local
+**/.env
+**/.env.local
+**/.env.*.local
+
+# Firebase service account (contains private keys)
+firebase-service-account.json
+**/firebase-service-account.json
+*.serviceAccount.json
+
+# Next.js
+frontend/.next/
+frontend/out/
+
+# Python
+__pycache__/
+**/__pycache__/
+*.pyc
+*.pyo``
+*.pyd
+.Python
+backend/.venv/
+**/venv/
+**/.venv/
+*.egg-info/
+dist/
+build/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Logs
+*.log
+npm-debug.log*

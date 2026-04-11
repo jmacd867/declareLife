@@ -1,64 +1,49 @@
-@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-
-:root {
-  --background: #0A0A0A;
-  --surface: #111111;
-  --border: #1F1F1F;
-  --green-accent: #00FF88;
-  --amber-accent: #FFB800;
-  --red-accent: #FF3B3B;
-  --blue-accent: #3B82F6;
-}
 
 * {
   box-sizing: border-box;
 }
 
 body {
-  background-color: var(--background);
-  color: #E5E5E5;
-  font-family: 'JetBrains Mono', monospace;
+  background-color: #f9f9ff;
+  color: #151c27;
+  font-family: 'Inter', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
-/* Scrollbar styling */
+/* Refined scrollbars */
 ::-webkit-scrollbar {
-  width: 4px;
-  height: 4px;
+  width: 5px;
+  height: 5px;
 }
 ::-webkit-scrollbar-track {
-  background: var(--surface);
+  background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #333;
-  border-radius: 2px;
+  background: #c2c6d6;
+  border-radius: 10px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #555;
+  background: #727785;
 }
 
-/* Status pulse animations */
+/* Glassmorphism panel — used on floating cards and modals */
+.glass-panel {
+  background: rgba(255, 255, 255, 0.75);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+/* Status dot animation for active violations */
 @keyframes statusPulse {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.4; }
 }
-
 .status-pulse {
   animation: statusPulse 2s ease-in-out infinite;
-}
-
-/* Terminal cursor blink */
-@keyframes blink {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0; }
-}
-
-.cursor-blink::after {
-  content: '▋';
-  animation: blink 1s step-end infinite;
-  color: var(--green-accent);
 }

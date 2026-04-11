@@ -5,25 +5,25 @@ import type { ConstraintCard } from "@/lib/types";
 
 const statusConfig = {
   healthy: {
-    border: "border-green-accent/30",
-    badge: "bg-green-accent/10 text-green-accent border-green-accent/30",
-    dot: "bg-green-accent",
-    label: "HEALTHY",
-    glow: "shadow-[0_0_15px_rgba(0,255,136,0.08)]",
+    dotClass: "bg-status-healthy",
+    badgeClass: "bg-status-healthy-bg text-status-healthy-text border border-status-healthy-border",
+    cardBorderClass: "border-outline-variant/20",
+    label: "Healthy",
+    pulse: false,
   },
   warning: {
-    border: "border-amber-accent/30",
-    badge: "bg-amber-accent/10 text-amber-accent border-amber-accent/30",
-    dot: "bg-amber-accent",
-    label: "WARNING",
-    glow: "shadow-[0_0_15px_rgba(255,184,0,0.08)]",
+    dotClass: "bg-status-warning status-pulse",
+    badgeClass: "bg-status-warning-bg text-status-warning-text border border-status-warning-border",
+    cardBorderClass: "border-status-warning-border",
+    label: "Warning",
+    pulse: true,
   },
   violation: {
-    border: "border-red-accent/30",
-    badge: "bg-red-accent/10 text-red-accent border-red-accent/30",
-    dot: "bg-red-accent",
-    label: "VIOLATION",
-    glow: "shadow-[0_0_15px_rgba(255,59,59,0.08)]",
+    dotClass: "bg-status-violation status-pulse",
+    badgeClass: "bg-status-violation-bg text-status-violation-text border border-status-violation-border",
+    cardBorderClass: "border-status-violation-border",
+    label: "Violation",
+    pulse: true,
   },
 };
 
@@ -38,55 +38,49 @@ export default function ConstraintCard({ card, animating }: Props) {
   return (
     <div
       className={cn(
-        "bg-surface border rounded-lg p-4 transition-all duration-700",
-        cfg.border,
-        cfg.glow,
+        "bg-surface-container-lowest rounded-2xl p-5 border shadow-ambient-sm transition-all duration-700",
+        cfg.cardBorderClass,
         animating && "scale-[1.02]"
       )}
     >
-      <div className="flex items-start justify-between mb-3">
-        <span className="text-xs text-gray-500 uppercase tracking-widest">
+      {/* Header row */}
+      <div className="flex items-start justify-between mb-4">
+        <span className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant">
           {card.key}
         </span>
-        <span
-          className={cn(
-            "text-[10px] font-bold border px-2 py-0.5 rounded flex items-center gap-1.5",
-            cfg.badge
-          )}
-        >
-          <span
-            className={cn(
-              "w-1.5 h-1.5 rounded-full",
-              cfg.dot,
-              card.status !== "healthy" && "status-pulse"
-            )}
-          />
+        <span className={cn("flex items-center gap-1.5 text-[10px] font-bold px-2 py-0.5 rounded-full", cfg.badgeClass)}>
+          <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", cfg.dotClass)} />
           {cfg.label}
         </span>
       </div>
 
-      <div className="space-y-2">
-        <div className="text-base font-semibold text-white">{card.label}</div>
-        <div className="grid grid-cols-2 gap-2 mt-3">
-          <div className="bg-background rounded p-2">
-            <div className="text-[10px] text-gray-500 mb-1">DESIRED</div>
-            <div className="text-sm text-green-accent font-mono">{card.desired}</div>
-          </div>
-          <div className="bg-background rounded p-2">
-            <div className="text-[10px] text-gray-500 mb-1">ACTUAL</div>
-            <div
-              className={cn(
-                "text-sm font-mono",
-                card.status === "healthy"
-                  ? "text-green-accent"
-                  : card.status === "warning"
-                  ? "text-amber-accent"
-                  : "text-red-accent"
-              )}
-            >
-              {card.actual}
-            </div>
-          </div>
+      {/* Label */}
+      <p className="text-sm font-semibold text-on-surface mb-4 leading-snug">{card.label}</p>
+
+      {/* Desired vs Actual */}
+      <div className="grid grid-cols-2 gap-2">
+        <div className="bg-surface-container-low rounded-lg p-3">
+          <p className="text-[9px] font-bold uppercase tracking-widest text-on-surface-variant mb-1">
+            Desired
+          </p>
+          <p className="text-xs font-semibold text-status-healthy font-mono">{card.desired}</p>
+        </div>
+        <div className="bg-surface-container-low rounded-lg p-3">
+          <p className="text-[9px] font-bold uppercase tracking-widest text-on-surface-variant mb-1">
+            Actual
+          </p>
+          <p
+            className={cn(
+              "text-xs font-semibold font-mono",
+              card.status === "healthy"
+                ? "text-status-healthy"
+                : card.status === "warning"
+                ? "text-status-warning"
+                : "text-status-violation"
+            )}
+          >
+            {card.actual}
+          </p>
         </div>
       </div>
     </div>

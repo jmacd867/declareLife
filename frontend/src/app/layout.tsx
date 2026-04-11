@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import Sidebar from "@/components/Sidebar";
 import { Toaster } from "sonner";
 
 export const metadata: Metadata = {
@@ -7,48 +8,31 @@ export const metadata: Metadata = {
   description: "Infrastructure-as-code for your personal operating system",
 };
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body className="min-h-screen bg-background font-mono antialiased">
-        <nav className="border-b border-border px-6 py-3 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <span className="text-green-accent font-bold text-lg tracking-tight">
-              declare <span className="text-white">{"{ life }"}</span>
-            </span>
-            <span className="text-xs text-gray-500 border border-border px-2 py-0.5 rounded">
-              v0.1.0
-            </span>
-          </div>
-          <div className="flex items-center gap-6 text-sm text-gray-400">
-            <a href="/" className="hover:text-green-accent transition-colors">
-              dashboard
-            </a>
-            <a href="/manifest" className="hover:text-green-accent transition-colors">
-              manifest
-            </a>
-            <a href="/audit" className="hover:text-green-accent transition-colors">
-              audit trail
-            </a>
-            <span className="text-gray-600">|</span>
-            <span className="text-xs text-gray-600">demo@declarelife.io</span>
-          </div>
-        </nav>
-        <main className="flex-1">{children}</main>
+      <head>
+        <link
+          href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap"
+          rel="stylesheet"
+        />
+      </head>
+      <body className="min-h-screen bg-background antialiased">
+        <Sidebar />
+        <div className="ml-64 min-h-screen">
+          {children}
+        </div>
         <Toaster
-          theme="dark"
           position="top-right"
           toastOptions={{
             style: {
-              background: "#111111",
-              border: "1px solid #1F1F1F",
-              color: "#E5E5E5",
-              fontFamily: "JetBrains Mono, monospace",
+              background: "#ffffff",
+              border: "1px solid #c2c6d6",
+              color: "#151c27",
+              fontFamily: "Inter, system-ui, sans-serif",
               fontSize: "13px",
+              borderRadius: "12px",
+              boxShadow: "0 20px 50px rgba(21, 28, 39, 0.08)",
             },
           }}
         />
