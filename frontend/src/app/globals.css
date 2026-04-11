@@ -1,64 +1,168 @@
-@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/* ─── Light mode tokens (default) ─────────────────────────────────────────── */
 :root {
-  --background: #0A0A0A;
-  --surface: #111111;
-  --border: #1F1F1F;
-  --green-accent: #00FF88;
-  --amber-accent: #FFB800;
-  --red-accent: #FF3B3B;
-  --blue-accent: #3B82F6;
+  --background: #f9f9ff;
+  --surface: #f9f9ff;
+  --surface-bright: #f9f9ff;
+  --surface-dim: #d3daea;
+  --surface-container-lowest: #ffffff;
+  --surface-container-low: #f0f3ff;
+  --surface-container: #e7eefe;
+  --surface-container-high: #e2e8f8;
+  --surface-container-highest: #dce2f3;
+  --on-surface-variant: #424754;
+  --on-background: #151c27;
+  --outline: #727785;
+  --primary: #0058be;
+  --primary-container: #2170e4;
+  --primary-fixed: #d8e2ff;
+  --primary-fixed-dim: #adc6ff;
+  --on-primary: #ffffff;
+  --on-primary-container: #fefcff;
+  --on-primary-fixed: #001a42;
+  --on-primary-fixed-variant: #004395;
+  --inverse-primary: #adc6ff;
+  --secondary: #2959bd;
+  --secondary-container: #6f97ff;
+  --secondary-fixed: #dae2ff;
+  --secondary-fixed-dim: #b2c5ff;
+  --on-secondary: #ffffff;
+  --on-secondary-container: #002e79;
+  --on-secondary-fixed: #001848;
+  --on-secondary-fixed-variant: #0040a2;
+  --tertiary: #575c66;
+  --tertiary-fixed: #dde2ee;
+  --on-tertiary-fixed: #161c24;
+  --on-tertiary-fixed-variant: #414751;
+  --error: #ba1a1a;
+  --error-container: #ffdad6;
+  --on-error: #ffffff;
+  --on-error-container: #93000a;
+  --inverse-surface: #2a313d;
+  --inverse-on-surface: #ebf1ff;
+  --surface-tint: #005ac2;
+  --surface-variant: #dce2f3;
+  --status-healthy: #16a34a;
+  --status-healthy-bg: #f0fdf4;
+  --status-healthy-border: #bbf7d0;
+  --status-healthy-text: #15803d;
+  --status-warning: #d97706;
+  --status-warning-bg: #fffbeb;
+  --status-warning-border: #fde68a;
+  --status-warning-text: #b45309;
+  --status-violation: #dc2626;
+  --status-violation-bg: #fef2f2;
+  --status-violation-border: #fecaca;
+  --status-violation-text: #b91c1c;
+  /* RGB triplets for opacity modifier support (e.g. border-outline-variant/15) */
+  --outline-variant-rgb: 194 198 214;
+  --on-surface-rgb: 21 28 39;
+  --primary-rgb: 0 88 190;
 }
 
+/* ─── Dark mode tokens ─────────────────────────────────────────────────────── */
+.dark {
+  --background: #131720;
+  --surface: #131720;
+  --surface-bright: #1e2436;
+  --surface-dim: #0d1118;
+  --surface-container-lowest: #1c2333;
+  --surface-container-low: #20283e;
+  --surface-container: #252d47;
+  --surface-container-high: #2c3450;
+  --surface-container-highest: #333c5c;
+  --on-surface-variant: #a8b3cc;
+  --on-background: #e2e8f8;
+  --outline: #5a6480;
+  --primary: #adc6ff;
+  --primary-container: #3b6bc8;
+  --primary-fixed: #1a2e50;
+  --primary-fixed-dim: #233a62;
+  --on-primary: #001a42;
+  --on-primary-container: #e8efff;
+  --on-primary-fixed: #d8e2ff;
+  --on-primary-fixed-variant: #adc6ff;
+  --inverse-primary: #0058be;
+  --secondary: #aac0ff;
+  --secondary-container: #1e3570;
+  --secondary-fixed: #1a2a4a;
+  --secondary-fixed-dim: #253860;
+  --on-secondary: #001848;
+  --on-secondary-container: #d8e2ff;
+  --on-secondary-fixed: #d8e2ff;
+  --on-secondary-fixed-variant: #8aa8f0;
+  --tertiary: #a8b0c0;
+  --tertiary-fixed: #2a3040;
+  --on-tertiary-fixed: #d8dce8;
+  --on-tertiary-fixed-variant: #a0a8b8;
+  --error: #ff8080;
+  --error-container: #4a0e0e;
+  --on-error: #ffffff;
+  --on-error-container: #ffb4ab;
+  --inverse-surface: #e8edf8;
+  --inverse-on-surface: #2a313d;
+  --surface-tint: #adc6ff;
+  --surface-variant: #252d47;
+  --status-healthy: #4ade80;
+  --status-healthy-bg: #052e16;
+  --status-healthy-border: #14532d;
+  --status-healthy-text: #86efac;
+  --status-warning: #fbbf24;
+  --status-warning-bg: #2a1500;
+  --status-warning-border: #78350f;
+  --status-warning-text: #fcd34d;
+  --status-violation: #f87171;
+  --status-violation-bg: #2d0808;
+  --status-violation-border: #7f1d1d;
+  --status-violation-text: #fca5a5;
+  --outline-variant-rgb: 46 58 80;
+  --on-surface-rgb: 226 232 248;
+  --primary-rgb: 173 198 255;
+}
+
+/* ─── Base styles ──────────────────────────────────────────────────────────── */
 * {
   box-sizing: border-box;
 }
 
 body {
   background-color: var(--background);
-  color: #E5E5E5;
-  font-family: 'JetBrains Mono', monospace;
+  color: var(--on-background);
+  font-family: 'Inter', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
-/* Scrollbar styling */
-::-webkit-scrollbar {
-  width: 4px;
-  height: 4px;
-}
-::-webkit-scrollbar-track {
-  background: var(--surface);
-}
-::-webkit-scrollbar-thumb {
-  background: #333;
-  border-radius: 2px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: #555;
+/* ─── Scrollbars ───────────────────────────────────────────────────────────── */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--outline-variant-rgb); border-radius: 10px; }
+::-webkit-scrollbar-thumb:hover { background: var(--outline); }
+
+/* ─── Glassmorphism panel ──────────────────────────────────────────────────── */
+.glass-panel {
+  background: rgba(255, 255, 255, 0.75);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
 }
 
-/* Status pulse animations */
+.dark .glass-panel {
+  background: rgba(28, 35, 51, 0.85);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+/* ─── Status dot pulse ─────────────────────────────────────────────────────── */
 @keyframes statusPulse {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.4; }
 }
-
 .status-pulse {
   animation: statusPulse 2s ease-in-out infinite;
-}
-
-/* Terminal cursor blink */
-@keyframes blink {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0; }
-}
-
-.cursor-blink::after {
-  content: '▋';
-  animation: blink 1s step-end infinite;
-  color: var(--green-accent);
 }

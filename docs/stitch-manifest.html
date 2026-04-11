@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Curator AI | Manifest Editor</title>
+<!-- Google Fonts: Inter -->
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
+<!-- Material Symbols Outlined -->
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "on-background": "#151c27",
+                        "inverse-on-surface": "#ebf1ff",
+                        "secondary-container": "#6f97ff",
+                        "surface-container": "#e7eefe",
+                        "primary": "#0058be",
+                        "on-error": "#ffffff",
+                        "outline-variant": "#c2c6d6",
+                        "surface-bright": "#f9f9ff",
+                        "on-primary": "#ffffff",
+                        "on-tertiary-fixed-variant": "#414751",
+                        "on-secondary": "#ffffff",
+                        "surface-container-lowest": "#ffffff",
+                        "surface-container-high": "#e2e8f8",
+                        "background": "#f9f9ff",
+                        "outline": "#727785",
+                        "on-primary-container": "#fefcff",
+                        "inverse-surface": "#2a313d",
+                        "surface-dim": "#d3daea",
+                        "error": "#ba1a1a",
+                        "primary-container": "#2170e4",
+                        "on-secondary-container": "#002e79",
+                        "surface-variant": "#dce2f3",
+                        "tertiary": "#575c66",
+                        "surface-container-low": "#f0f3ff",
+                        "on-tertiary": "#ffffff",
+                        "inverse-primary": "#adc6ff",
+                        "surface-container-highest": "#dce2f3",
+                        "primary-fixed-dim": "#adc6ff",
+                        "secondary-fixed": "#dae2ff",
+                        "surface": "#f9f9ff",
+                        "on-surface-variant": "#424754",
+                        "tertiary-fixed": "#dde2ee",
+                        "primary-fixed": "#d8e2ff",
+                        "on-tertiary-fixed": "#161c24",
+                        "secondary-fixed-dim": "#b2c5ff",
+                        "tertiary-fixed-dim": "#c1c7d2",
+                        "on-secondary-fixed-variant": "#0040a2",
+                        "on-tertiary-container": "#fdfcff",
+                        "on-error-container": "#93000a",
+                        "surface-tint": "#005ac2",
+                        "on-surface": "#151c27",
+                        "on-secondary-fixed": "#001848",
+                        "on-primary-fixed": "#001a42",
+                        "on-primary-fixed-variant": "#004395",
+                        "secondary": "#2959bd",
+                        "error-container": "#ffdad6",
+                        "tertiary-container": "#6f757f"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    "fontFamily": {
+                        "headline": ["Inter"],
+                        "body": ["Inter"],
+                        "label": ["Inter"]
+                    }
+                },
+            },
+        }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+            vertical-align: middle;
+        }
+        .code-font {
+            font-family: 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'Liberation Mono', 'Courier New', monospace;
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #e2e8f8;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #dce2f3;
+        }
+    </style>
+</head>
+<body class="bg-background text-on-surface font-body selection:bg-primary-fixed selection:text-on-primary-fixed antialiased">
+<!-- Shared SideNavBar -->
+<aside class="h-full w-64 fixed left-0 top-0 bg-slate-50/80 dark:bg-slate-900/80 backdrop-blur-md flex flex-col p-6 space-y-8 shadow-[0_20px_50px_rgba(21,28,39,0.05)] z-50">
+<div class="flex items-center space-x-3">
+<div class="w-10 h-10 rounded-xl bg-gradient-to-br from-primary to-primary-container flex items-center justify-center text-white shadow-lg">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">auto_awesome</span>
+</div>
+<div>
+<h1 class="text-xl font-bold tracking-tighter text-slate-900 dark:text-slate-100">Curator AI</h1>
+<p class="text-[10px] font-semibold uppercase tracking-widest text-primary opacity-80">System Active</p>
+</div>
+</div>
+<nav class="flex-1 flex flex-col space-y-1">
+<a class="flex items-center space-x-3 px-4 py-3 rounded-xl text-slate-500 dark:text-slate-400 font-medium hover:text-slate-900 dark:hover:text-slate-100 transition-colors hover:bg-slate-200/50 dark:hover:bg-slate-800/50" href="#">
+<span class="material-symbols-outlined">dashboard</span>
+<span>Dashboard</span>
+</a>
+<a class="flex items-center space-x-3 px-4 py-3 rounded-xl text-blue-600 dark:text-blue-400 font-bold border-r-2 border-blue-600 dark:border-blue-400 bg-slate-200/50 dark:bg-slate-800/50 transition-all duration-300 ease-in-out" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">auto_awesome</span>
+<span>Manifest</span>
+</a>
+<a class="flex items-center space-x-3 px-4 py-3 rounded-xl text-slate-500 dark:text-slate-400 font-medium hover:text-slate-900 dark:hover:text-slate-100 transition-colors hover:bg-slate-200/50 dark:hover:bg-slate-800/50" href="#">
+<span class="material-symbols-outlined">gavel</span>
+<span>Audit</span>
+</a>
+<a class="flex items-center space-x-3 px-4 py-3 rounded-xl text-slate-500 dark:text-slate-400 font-medium hover:text-slate-900 dark:hover:text-slate-100 transition-colors hover:bg-slate-200/50 dark:hover:bg-slate-800/50" href="#">
+<span class="material-symbols-outlined">settings</span>
+<span>Settings</span>
+</a>
+</nav>
+<div class="mt-auto pt-6 border-t border-slate-100 dark:border-slate-800">
+<div class="flex items-center space-x-3">
+<img alt="Agentic System Avatar" class="w-10 h-10 rounded-full border-2 border-surface-container-high" data-alt="professional male portrait with a neutral expression against a clean studio background, high-end photography style" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBqRDFtbaXbdNsW-HUjysGmZd1FkVuimDh__MtGrDEQGD1Fs97EFXWpBRRxNhfblatOaeIhyxi2GvvrmEeyeyDmkeQPe5UlAMSaP73vU9bPJz091ks4TqRAn7iBPhv42-SjmVQgn9w5Elid78AXTbRp3-AdHoqfMWx9QVDoaMY_R2nBLjWIuHqVoytZmHYVKuHqA5XWtkzMMukO2COAB7e5KJnFrzsIjxwSn6u5VlE2P80rbC5wOtriz_o4Pg11lUJY48qFcW9IukM"/>
+<div class="overflow-hidden">
+<p class="text-sm font-bold text-on-surface truncate">Admin Curator</p>
+<p class="text-xs text-on-surface-variant truncate">Premium Tier</p>
+</div>
+</div>
+</div>
+</aside>
+<!-- Shared TopNavBar -->
+<header class="fixed top-0 right-0 w-[calc(100%-16rem)] h-16 bg-white/70 dark:bg-slate-950/70 backdrop-blur-xl flex justify-between items-center px-8 z-40">
+<div class="flex items-center space-x-4">
+<span class="text-sm font-medium label-md uppercase tracking-widest text-slate-400 dark:text-slate-500">Editor</span>
+<span class="material-symbols-outlined text-outline-variant text-xs">chevron_right</span>
+<h2 class="font-headline text-on-surface font-semibold tracking-tight">declare { life }</h2>
+</div>
+<div class="flex items-center space-x-6">
+<div class="flex items-center bg-surface-container-low px-4 py-1.5 rounded-full">
+<span class="material-symbols-outlined text-on-surface-variant text-sm mr-2">search</span>
+<input class="bg-transparent border-none focus:ring-0 text-xs w-48 text-on-surface p-0" placeholder="Search parameters..." type="text"/>
+</div>
+<div class="flex items-center space-x-3 text-slate-400">
+<button class="hover:text-blue-500 transition-opacity scale-95 active:scale-100 transition-transform">
+<span class="material-symbols-outlined">sensors</span>
+</button>
+<button class="hover:text-blue-500 transition-opacity scale-95 active:scale-100 transition-transform relative">
+<span class="material-symbols-outlined">notifications</span>
+<span class="absolute top-0 right-0 w-2 h-2 bg-error rounded-full border-2 border-white"></span>
+</button>
+<button class="hover:text-blue-500 transition-opacity scale-95 active:scale-100 transition-transform">
+<span class="material-symbols-outlined">account_circle</span>
+</button>
+</div>
+</div>
+</header>
+<!-- Main Content: Manifest Editor -->
+<main class="ml-64 pt-16 h-screen flex flex-col overflow-hidden">
+<!-- Toolbar -->
+<div class="flex items-center justify-between px-8 py-4 bg-surface-container-lowest">
+<div class="flex items-center space-y-0 space-x-4">
+<div class="flex bg-surface-container-low p-1 rounded-lg">
+<button class="px-3 py-1.5 text-xs font-semibold bg-white text-primary rounded-md shadow-sm">Manifest.json</button>
+<button class="px-3 py-1.5 text-xs font-medium text-on-surface-variant hover:text-on-surface transition-colors">Environment</button>
+<button class="px-3 py-1.5 text-xs font-medium text-on-surface-variant hover:text-on-surface transition-colors">Dependencies</button>
+</div>
+<div class="h-6 w-px bg-surface-container-high"></div>
+<div class="flex space-x-2">
+<span class="px-2 py-1 rounded bg-secondary-fixed text-[10px] font-bold text-on-secondary-fixed-variant uppercase tracking-wider">v2.4.0-stable</span>
+<span class="px-2 py-1 rounded bg-surface-container-high text-[10px] font-bold text-on-surface-variant uppercase tracking-wider">Last edit: 2m ago</span>
+</div>
+</div>
+<div class="flex items-center space-x-3">
+<button class="px-4 py-2 text-sm font-medium text-on-surface hover:bg-surface-container-high rounded-xl transition-all">Discard Changes</button>
+<button class="px-6 py-2 text-sm font-semibold text-white bg-gradient-to-b from-primary to-primary-container rounded-xl shadow-md hover:shadow-primary/20 transition-all flex items-center space-x-2">
+<span class="material-symbols-outlined text-sm">cloud_upload</span>
+<span>Deploy Manifest</span>
+</button>
+</div>
+</div>
+<!-- Split Pane Layout -->
+<div class="flex-1 flex overflow-hidden">
+<!-- Left Side: Code Editor -->
+<div class="flex-1 bg-surface-container-lowest flex flex-col border-r border-transparent">
+<div class="flex items-center justify-between px-6 py-2 bg-surface-container-low/50">
+<div class="flex items-center space-x-2">
+<span class="material-symbols-outlined text-sm text-outline">code</span>
+<span class="text-xs font-mono font-medium text-on-surface-variant">manifest.life.agent</span>
+</div>
+<div class="flex items-center space-x-4 text-xs font-mono text-outline">
+<span>UTF-8</span>
+<span>Ln 42, Col 12</span>
+</div>
+</div>
+<div class="flex-1 overflow-auto p-8 code-font text-sm leading-relaxed relative">
+<!-- Line Numbers Simulation -->
+<div class="absolute left-0 top-0 bottom-0 w-12 bg-surface-container-low/20 flex flex-col items-center pt-8 text-[10px] text-outline font-mono select-none">
+<span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>10</span><span>11</span><span>12</span><span>13</span><span>14</span><span>15</span><span>16</span><span>17</span><span>18</span><span>19</span><span>20</span><span>21</span><span>22</span><span>23</span><span>24</span><span>25</span>
+</div>
+<div class="ml-8 space-y-1">
+<div class="text-on-surface-variant"><span class="text-blue-600">declare</span> { <span class="text-indigo-500">life</span> } <span class="text-slate-400">{</span></div>
+<div class="pl-4 text-on-surface-variant"><span class="text-primary">origin:</span> <span class="text-emerald-600">"neural-mesh-v4"</span>,</div>
+<div class="pl-4 text-on-surface-variant"><span class="text-primary">identity:</span> {</div>
+<div class="pl-8 text-on-surface-variant"><span class="text-primary">name:</span> <span class="text-emerald-600">"Curator-Alpha"</span>,</div>
+<div class="pl-8 text-on-surface-variant"><span class="text-primary">purpose:</span> <span class="text-emerald-600">"information-synthesis"</span>,</div>
+<div class="pl-8 text-on-surface-variant"><span class="text-primary">tone:</span> <span class="text-emerald-600">"editorial-minimalist"</span></div>
+<div class="pl-4 text-on-surface-variant">},</div>
+<div class="pl-4 text-on-surface-variant"><span class="text-primary">constraints:</span> [</div>
+<div class="pl-8 text-on-surface-variant"><span class="text-emerald-600">"never-use-first-person"</span>,</div>
+<div class="pl-8 text-on-surface-variant"><span class="text-emerald-600">"maintain-tonal-neutrality"</span>,</div>
+<div class="pl-8 text-on-surface-variant bg-primary/5 rounded border-l-2 border-primary"><span class="text-emerald-600">"prioritize-whitespace-over-density"</span>|</div>
+<div class="pl-4 text-on-surface-variant">],</div>
+<div class="pl-4 text-on-surface-variant"><span class="text-primary">capabilities:</span> {</div>
+<div class="pl-8 text-on-surface-variant"><span class="text-primary">vision:</span> <span class="text-orange-500">true</span>,</div>
+<div class="pl-8 text-on-surface-variant"><span class="text-primary">synthesis:</span> <span class="text-orange-500">true</span>,</div>
+<div class="pl-8 text-on-surface-variant"><span class="text-primary">creativity:</span> <span class="text-orange-500">0.85</span></div>
+<div class="pl-4 text-on-surface-variant">},</div>
+<div class="pl-4 text-on-surface-variant"><span class="text-primary">boundaries:</span> {</div>
+<div class="pl-8 text-on-surface-variant"><span class="text-primary">max_token_output:</span> <span class="text-orange-500">2048</span>,</div>
+<div class="pl-8 text-on-surface-variant"><span class="text-primary">recursive_depth:</span> <span class="text-orange-500">3</span></div>
+<div class="pl-4 text-on-surface-variant">}</div>
+<div class="text-slate-400">}</div>
+</div>
+</div>
+</div>
+<!-- Right Side: Live Preview / Validation -->
+<div class="w-[450px] bg-surface-container-low flex flex-col p-8 overflow-y-auto">
+<div class="flex items-center justify-between mb-8">
+<h3 class="text-lg font-bold tracking-tight text-on-surface">Live Validation</h3>
+<div class="flex items-center text-emerald-600 text-xs font-bold uppercase tracking-widest">
+<span class="material-symbols-outlined text-sm mr-1">check_circle</span>
+<span>Valid Syntax</span>
+</div>
+</div>
+<!-- Validation Bento Grid -->
+<div class="grid grid-cols-1 gap-4">
+<!-- Logical Coherence Card -->
+<div class="bg-surface-container-lowest p-5 rounded-2xl border border-outline-variant/15 shadow-[0_4px_20px_rgba(21,28,39,0.02)]">
+<div class="flex items-center justify-between mb-4">
+<span class="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant">Logical Coherence</span>
+<span class="text-xs font-semibold text-emerald-600">98% Match</span>
+</div>
+<div class="h-1.5 w-full bg-surface-container-high rounded-full overflow-hidden">
+<div class="h-full bg-emerald-500 w-[98%] rounded-full"></div>
+</div>
+<p class="mt-3 text-xs text-on-surface-variant leading-relaxed">Agent goals align perfectly with defined constraints. No paradoxical loops detected in synthesis logic.</p>
+</div>
+<!-- Personality Projection -->
+<div class="bg-surface-container-lowest p-5 rounded-2xl border border-outline-variant/15 shadow-[0_4px_20px_rgba(21,28,39,0.02)]">
+<span class="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant block mb-4">Personality Projection</span>
+<div class="flex flex-wrap gap-2">
+<span class="px-3 py-1 rounded-full bg-blue-100 text-blue-700 text-[10px] font-bold uppercase">Analytical</span>
+<span class="px-3 py-1 rounded-full bg-indigo-100 text-indigo-700 text-[10px] font-bold uppercase">Reserved</span>
+<span class="px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-[10px] font-bold uppercase">Direct</span>
+</div>
+</div>
+<!-- Impact Visualization -->
+<div class="bg-surface-container-lowest p-5 rounded-2xl border border-outline-variant/15 shadow-[0_4px_20px_rgba(21,28,39,0.02)] relative overflow-hidden">
+<span class="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant block mb-4">Operational Radius</span>
+<div class="relative h-32 w-full flex items-center justify-center">
+<!-- Abstract SVG Map/Radius -->
+<svg class="w-full h-full opacity-20 absolute top-0 left-0" viewbox="0 0 100 100">
+<circle class="text-primary" cx="50" cy="50" fill="none" r="45" stroke="currentColor" stroke-dasharray="2 2" stroke-width="0.5"></circle>
+<circle class="text-primary" cx="50" cy="50" fill="none" r="30" stroke="currentColor" stroke-width="0.5"></circle>
+<path class="text-primary" d="M50 5 L50 95 M5 50 L95 50" stroke="currentColor" stroke-width="0.2"></path>
+</svg>
+<div class="text-center z-10">
+<div class="text-3xl font-bold tracking-tighter text-on-surface">3.4k</div>
+<div class="text-[10px] uppercase font-bold text-on-surface-variant">Active Instances</div>
+</div>
+</div>
+<div class="mt-4 pt-4 border-t border-surface-container-low flex justify-between items-center text-[10px]">
+<span class="text-on-surface-variant font-medium">Estimated Token Load</span>
+<span class="text-primary font-bold">12.5M / day</span>
+</div>
+</div>
+<!-- Action Insights -->
+<div class="bg-primary/5 p-5 rounded-2xl border border-primary/10">
+<div class="flex items-start space-x-3">
+<span class="material-symbols-outlined text-primary text-lg">lightbulb</span>
+<div>
+<span class="text-xs font-bold text-primary block mb-1">Curator Tip</span>
+<p class="text-xs text-on-surface-variant leading-relaxed">Consider increasing <code class="bg-white px-1 rounded">recursive_depth</code> if the agent fails to handle nested conceptual hierarchies in large datasets.</p>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</main>
+<!-- Floating Prompt Container -->
+<div class="fixed bottom-8 left-1/2 -translate-x-1/2 w-full max-w-xl z-50 px-6">
+<div class="bg-surface-container-lowest/80 backdrop-blur-xl rounded-2xl shadow-[0_20px_50px_rgba(21,28,39,0.05)] border border-outline-variant/20 p-2 flex items-center space-x-2">
+<div class="p-2 text-primary">
+<span class="material-symbols-outlined">auto_fix_high</span>
+</div>
+<input class="flex-1 bg-transparent border-none focus:ring-0 text-sm text-on-surface placeholder:text-on-surface-variant/50" placeholder="Ask AI to adjust rules (e.g., 'Make it more creative')" type="text"/>
+<button class="bg-primary hover:bg-primary-container text-white px-4 py-2 rounded-xl text-xs font-bold transition-colors">
+                Refine
+            </button>
+</div>
+</div>
+</body></html>

@@ -10,8 +10,8 @@ def get_client() -> genai.Client:
         _client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
     return _client
 
-FLASH_MODEL = "gemini-2.5-flash-preview-04-17"
-PRO_MODEL = "gemini-2.5-pro-preview-03-25"
+FLASH_MODEL = "gemini-2.5-flash"
+PRO_MODEL = "gemini-2.5-flash"
 
 async def generate(prompt: str, model: str = FLASH_MODEL, tools: list | None = None) -> str:
     client = get_client()

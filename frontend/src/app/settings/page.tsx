@@ -1,0 +1,153 @@
+"use client";
+
+import { useTheme } from "@/lib/ThemeContext";
+import { cn } from "@/lib/utils";
+
+export default function SettingsPage() {
+  const { theme, toggleTheme } = useTheme();
+  const isDark = theme === "dark";
+
+  return (
+    <main className="pt-10 pb-16 px-12 min-h-screen">
+      {/* Page header */}
+      <div className="mb-10">
+        <span className="text-xs font-bold uppercase tracking-widest text-primary mb-3 block">
+          Preferences
+        </span>
+        <h1 className="text-4xl font-extrabold tracking-tighter text-on-surface leading-none mb-2">
+          Settings
+        </h1>
+        <p className="text-base text-on-surface-variant">
+          Configure your declare &#123; life &#125; experience.
+        </p>
+      </div>
+
+      <div className="max-w-2xl space-y-6">
+        {/* Appearance card */}
+        <div className="bg-surface-container-lowest rounded-3xl border border-outline-variant/20 shadow-ambient overflow-hidden">
+          <div className="px-8 py-5 border-b border-surface-container">
+            <p className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">
+              Appearance
+            </p>
+          </div>
+
+          {/* Dark mode row */}
+          <div className="px-8 py-6 flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <div className="w-10 h-10 rounded-xl bg-surface-container flex items-center justify-center">
+                <span
+                  className="material-symbols-outlined text-on-surface-variant"
+                  style={{ fontSize: "20px" }}
+                >
+                  {isDark ? "dark_mode" : "light_mode"}
+                </span>
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-on-surface">Dark Mode</p>
+                <p className="text-xs text-on-surface-variant mt-0.5">
+                  {isDark ? "Currently using dark theme" : "Currently using light theme"}
+                </p>
+              </div>
+            </div>
+
+            {/* Toggle switch */}
+            <button
+              onClick={toggleTheme}
+              className={cn(
+                "relative w-12 h-6 rounded-full transition-colors duration-300 focus:outline-none focus:ring-2 focus:ring-primary/40",
+                isDark ? "bg-primary" : "bg-surface-container-high"
+              )}
+              aria-label="Toggle dark mode"
+              role="switch"
+              aria-checked={isDark}
+            >
+              <span
+                className={cn(
+                  "absolute top-1 w-4 h-4 rounded-full bg-white shadow-sm transition-transform duration-300",
+                  isDark ? "translate-x-7" : "translate-x-1"
+                )}
+              />
+            </button>
+          </div>
+
+          {/* Theme preview */}
+          <div className="px-8 pb-6">
+            <div className="grid grid-cols-2 gap-3">
+              <button
+                onClick={() => !isDark || toggleTheme()}
+                className={cn(
+                  "rounded-2xl p-4 border-2 text-left transition-all",
+                  !isDark
+                    ? "border-primary bg-primary-fixed/30"
+                    : "border-outline-variant/20 bg-surface-container hover:border-outline-variant/40"
+                )}
+              >
+                <div className="w-full h-12 rounded-lg bg-white border border-outline-variant/30 mb-3 flex items-end p-2">
+                  <div className="w-3/4 h-1.5 bg-surface-container-high rounded-full" />
+                </div>
+                <p className={cn("text-xs font-semibold", !isDark ? "text-primary" : "text-on-surface-variant")}>
+                  Light
+                </p>
+              </button>
+
+              <button
+                onClick={() => isDark || toggleTheme()}
+                className={cn(
+                  "rounded-2xl p-4 border-2 text-left transition-all",
+                  isDark
+                    ? "border-primary bg-primary-fixed/30"
+                    : "border-outline-variant/20 bg-surface-container hover:border-outline-variant/40"
+                )}
+              >
+                <div className="w-full h-12 rounded-lg bg-surface-container-lowest border border-outline-variant/30 mb-3 flex items-end p-2">
+                  <div className="w-3/4 h-1.5 bg-surface-container-high rounded-full" />
+                </div>
+                <p className={cn("text-xs font-semibold", isDark ? "text-primary" : "text-on-surface-variant")}>
+                  Dark
+                </p>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* System info card */}
+        <div className="bg-surface-container-lowest rounded-3xl border border-outline-variant/20 shadow-ambient overflow-hidden">
+          <div className="px-8 py-5 border-b border-surface-container">
+            <p className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">
+              System
+            </p>
+          </div>
+
+          <div className="px-8 py-6 space-y-4">
+            {[
+              { label: "Version", value: "v0.1.0" },
+              { label: "Environment", value: "demo" },
+              { label: "Backend API", value: process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000" },
+              { label: "Theme", value: isDark ? "Dark" : "Light" },
+            ].map(({ label, value }) => (
+              <div key={label} className="flex items-center justify-between py-1">
+                <span className="text-sm text-on-surface-variant">{label}</span>
+                <span className="text-sm font-mono font-semibold text-on-surface">{value}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* About card */}
+        <div className="bg-primary rounded-3xl p-8 relative overflow-hidden shadow-primary-glow">
+          <div className="relative z-10">
+            <p className="text-[10px] uppercase tracking-widest font-bold text-on-primary/60 mb-2">
+              About
+            </p>
+            <h3 className="text-lg font-bold text-on-primary mb-2">declare &#123; life &#125;</h3>
+            <p className="text-sm text-on-primary/80 leading-relaxed max-w-sm">
+              Infrastructure-as-code for your personal operating system. Declare desired state,
+              let agents enforce it.
+            </p>
+          </div>
+          <div className="absolute -right-8 -bottom-8 w-40 h-40 bg-white/10 rounded-full blur-3xl" />
+        </div>
+      </div>
+    </main>
+  );
+}

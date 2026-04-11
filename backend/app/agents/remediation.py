@@ -124,8 +124,14 @@ async def apply(plan_obj: Plan, user_id: str) -> list[AuditEntry]:
     db = get_db()
     audit_entries: list[AuditEntry] = []
 
+    # Resolve Google credentials once for real users
+    real_creds = None
+    if user_id != "demo_user":
+        from app.services import google_oauth
+        real_creds = google_oauth.get_credentials(user_id)
+
     for action in plan_obj.proposed_actions:
-        result = await _execute_tool(action.tool_called, action.tool_params)
+        result = await _execute_tool(action.tool_called, action.tool_params, creds=real_creds)
 
         # Generate Gemini reasoning for this specific action
         reasoning = await gemini.generate(
@@ -164,33 +170,71 @@ async def apply(plan_obj: Plan, user_id: str) -> list[AuditEntry]:
     return audit_entries
 
 
-async def _execute_tool(tool_name: str, params: dict) -> dict:
-    """Execute a single tool action against mock APIs."""
+async def _execute_tool(tool_name: str, params: dict, creds=None) -> dict:
+    """
+    Execute a single tool action.
+    creds=None → mock APIs (demo_user)
+    creds=Credentials → real Google Calendar API (user_1)
+    """
     if tool_name == "reschedule_event":
         event_id = params.get("event_id", "")
-        events = calendar.get_all_events()
-        match = next((e for e in events if e["id"] == event_id), None)
-        if match:
-            match["start_time"] = params.get("new_start_time", "10:30")
-            match["end_time"] = params.get("new_end_time", "11:30")
-        return {"status": "rescheduled", "event_id": event_id}
+        if creds:
+            from app.services import google_calendar
+            # Try to find event by ID first, fall back to title search
+            if not event_id or event_id == "unknown":
+                title = params.get("event_title", "")
+                event_id = google_calendar.find_event_by_title(creds, title) or event_id
+            return google_calendar.patch_event(
+                creds,
+                event_id,
+                new_start_time=params.get("new_start_time", "10:30"),
+                day_of_week=params.get("day_of_week", "monday"),
+            )
+        else:
+            events = calendar.get_all_events()
+            match = next((e for e in events if e["id"] == event_id), None)
+            if match:
+                match["start_time"] = params.get("new_start_time", "10:30")
+                match["end_time"] = params.get("new_end_time", "11:30")
+            return {"status": "rescheduled", "event_id": event_id}
 
     elif tool_name == "decline_event":
         event_id = params.get("event_id", "")
-        calendar.delete_event(event_id)
-        return {"status": "declined", "event_id": event_id}
+        if creds:
+            from app.services import google_calendar
+            if not event_id or event_id == "unknown":
+                title = params.get("event_title", "")
+                event_id = google_calendar.find_event_by_title(creds, title) or event_id
+            return google_calendar.delete_event(creds, event_id)
+        else:
+            calendar.delete_event(event_id)
+            return {"status": "declined", "event_id": event_id}
 
     elif tool_name == "create_calendar_block":
-        result = tasks.create_focus_block(tasks.FocusBlockCreate(
-            title=params.get("title", "Block"),
-            start_time=params.get("start_time", "10:00"),
-            end_time=params.get("end_time", "12:00"),
-            date=params.get("date", "2026-04-12"),
-        ))
-        return result
+        if creds:
+            from app.services import google_calendar
+            from datetime import date, timedelta
+            # Find next occurrence of the right weekday for gym/deep work blocks
+            return google_calendar.create_event(
+                creds,
+                title=params.get("title", "Block"),
+                start_time=params.get("start_time", "10:00"),
+                end_time=params.get("end_time", "12:00"),
+                date=params.get("date", str(date.today() + timedelta(days=1))),
+            )
+        else:
+            from app.mock_apis.tasks import FocusBlockCreate
+            result = tasks.create_focus_block(FocusBlockCreate(
+                title=params.get("title", "Block"),
+                start_time=params.get("start_time", "10:00"),
+                end_time=params.get("end_time", "12:00"),
+                date=params.get("date", "2026-04-12"),
+            ))
+            return result
 
     elif tool_name == "create_task":
-        result = tasks.create_task(tasks.TaskCreate(
+        from app.mock_apis.tasks import TaskCreate
+        result = tasks.create_task(TaskCreate(
             title=params.get("title", "Task"),
             due_date=params.get("due_date", "2026-04-12"),
             priority=params.get("priority", "medium"),

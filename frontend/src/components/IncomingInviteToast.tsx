@@ -28,41 +28,58 @@ export default function IncomingInviteToast({ invite, onDismiss }: Props) {
   if (!invite) return null;
 
   return (
-    <div className="fixed top-4 right-4 z-50 w-96 animate-slide-up">
-      <div className="bg-surface border border-amber-accent/30 rounded-xl p-4 shadow-2xl">
-        <div className="flex items-start justify-between mb-2">
-          <div className="text-xs text-amber-accent font-bold uppercase tracking-widest">
-            incoming invite
+    <div className="fixed top-6 right-6 z-50 w-96 animate-slide-up">
+      <div className="glass-panel rounded-3xl p-6 border border-outline-variant/20 shadow-ambient">
+        {/* Header */}
+        <div className="flex items-start justify-between mb-3">
+          <div className="flex items-center gap-2">
+            <span
+              className="material-symbols-outlined text-status-warning"
+              style={{ fontSize: "18px" }}
+            >
+              mail
+            </span>
+            <span className="text-xs font-bold uppercase tracking-widest text-status-warning">
+              Incoming Invite
+            </span>
           </div>
-          <button onClick={onDismiss} className="text-gray-500 hover:text-white text-sm">
-            ✕
+          <button
+            onClick={onDismiss}
+            className="text-on-surface-variant hover:text-on-surface transition-colors"
+          >
+            <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>close</span>
           </button>
         </div>
-        <div className="text-sm font-semibold text-white mb-1">{invite.title}</div>
-        <div className="text-xs text-gray-400 mb-3">
-          {invite.start_time} · from {invite.organizer}
-        </div>
 
-        <div className="border-t border-border pt-3">
+        {/* Invite details */}
+        <p className="text-sm font-semibold text-on-surface mb-0.5">{invite.title}</p>
+        <p className="text-xs text-on-surface-variant mb-4">
+          {invite.start_time} · from {invite.organizer}
+        </p>
+
+        {/* Agent evaluation */}
+        <div className={cn("rounded-2xl p-4 border", agentStatus ? "border-outline-variant/20 bg-surface-container-low" : "border-transparent")}>
           {agentStatus === "evaluating" && (
-            <div className="flex items-center gap-2 text-xs text-amber-accent">
-              <span className="w-1.5 h-1.5 rounded-full bg-amber-accent status-pulse" />
-              agent evaluating against manifest...
+            <div className="flex items-center gap-2 text-xs font-medium text-secondary">
+              <span className="flex h-2 w-2 relative">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-secondary opacity-75" />
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-secondary" />
+              </span>
+              Agent evaluating against manifest...
             </div>
           )}
           {agentStatus === "declined" && (
-            <div
-              className={cn(
-                "bg-red-accent/10 border border-red-accent/30 rounded-lg p-3"
-              )}
-            >
-              <div className="text-xs text-red-accent font-bold mb-1">
-                ✕ auto-declined by agent
+            <div className="space-y-2">
+              <div className="flex items-center gap-2 text-xs font-bold text-status-violation">
+                <span className="material-symbols-outlined" style={{ fontSize: "14px" }}>cancel</span>
+                Auto-declined by agent
               </div>
-              <div className="text-xs text-gray-400">
-                Your life infrastructure policy requires no meetings before 10:00am.
-                Next available slot: <span className="text-white">10:00am same day</span>.
-              </div>
+              <p className="text-xs text-on-surface-variant leading-relaxed">
+                Your manifest policy requires no meetings before{" "}
+                <span className="font-semibold text-on-surface">10:00am</span>.
+                Next available:{" "}
+                <span className="font-semibold text-on-surface">10:00am same day</span>.
+              </p>
             </div>
           )}
         </div>

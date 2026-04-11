@@ -1,0 +1,105 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { cn } from "@/lib/utils";
+import { useTheme } from "@/lib/ThemeContext";
+
+const navLinks = [
+  { href: "/", icon: "dashboard", label: "Dashboard" },
+  { href: "/manifest", icon: "auto_awesome", label: "Manifest" },
+  { href: "/audit", icon: "gavel", label: "Audit Trail" },
+  { href: "/settings", icon: "settings", label: "Settings" },
+];
+
+export default function Sidebar() {
+  const pathname = usePathname();
+  const { theme, toggleTheme } = useTheme();
+
+  return (
+    <aside className="h-full w-64 fixed left-0 top-0 bg-surface-container-lowest/80 backdrop-blur-md flex flex-col p-6 gap-8 border-r border-outline-variant/20 z-50">
+      {/* Brand */}
+      <div className="flex items-center gap-3">
+        <div className="w-10 h-10 rounded-xl bg-gradient-to-b from-primary to-primary-container flex items-center justify-center shadow-primary-glow shrink-0">
+          <span className="material-symbols-outlined text-on-primary" style={{ fontSize: "20px" }}>
+            auto_awesome
+          </span>
+        </div>
+        <div>
+          <h1 className="text-base font-bold tracking-tighter text-on-surface leading-tight">
+            declare{" "}
+            <span className="text-primary">{"{ life }"}</span>
+          </h1>
+          <p className="text-[10px] uppercase tracking-widest font-semibold text-primary mt-0.5">
+            System Active
+          </p>
+        </div>
+      </div>
+
+      {/* Navigation */}
+      <nav className="flex-1 flex flex-col gap-1">
+        {navLinks.map(({ href, icon, label }) => {
+          const isActive = pathname === href;
+          return (
+            <Link
+              key={href}
+              href={href}
+              className={cn(
+                "flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-200",
+                isActive
+                  ? "bg-primary-fixed text-on-primary-fixed font-semibold"
+                  : "text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low"
+              )}
+            >
+              <span
+                className="material-symbols-outlined"
+                style={{ fontSize: "20px", fontVariationSettings: "'FILL' 0, 'wght' 400" }}
+              >
+                {icon}
+              </span>
+              {label}
+            </Link>
+          );
+        })}
+      </nav>
+
+      {/* Dark mode toggle + session info */}
+      <div className="pt-4 border-t border-outline-variant/20 space-y-4">
+        {/* Theme toggle */}
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-medium text-on-surface-variant">
+            {theme === "dark" ? "Dark mode" : "Light mode"}
+          </span>
+          <button
+            onClick={toggleTheme}
+            className={cn(
+              "relative w-10 h-5 rounded-full transition-colors duration-300 focus:outline-none",
+              theme === "dark" ? "bg-primary" : "bg-surface-container-high"
+            )}
+            aria-label="Toggle dark mode"
+          >
+            <span
+              className={cn(
+                "absolute top-0.5 w-4 h-4 rounded-full bg-white shadow-sm transition-transform duration-300",
+                theme === "dark" ? "translate-x-5" : "translate-x-0.5"
+              )}
+            />
+          </button>
+        </div>
+
+        {/* Session info */}
+        <div className="flex items-center gap-3">
+          <div className="w-8 h-8 rounded-full bg-primary-fixed flex items-center justify-center shrink-0">
+            <span className="material-symbols-outlined text-on-primary-fixed" style={{ fontSize: "16px" }}>
+              person
+            </span>
+          </div>
+          <div className="overflow-hidden">
+            <p className="text-xs font-semibold text-on-surface truncate">Demo Session</p>
+            <p className="text-[10px] text-on-surface-variant truncate">demo@declarelife.io</p>
+          </div>
+        </div>
+      </div>
+    </aside>
+  );
+}
