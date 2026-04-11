@@ -3,8 +3,10 @@
 import { useState, useCallback } from "react";
 import CodeMirror from "@uiw/react-codemirror";
 import { yaml } from "@codemirror/lang-yaml";
+import { oneDark } from "@codemirror/theme-one-dark";
 import { parse } from "yaml";
 import { toast } from "sonner";
+import { useTheme } from "@/lib/ThemeContext";
 
 const API = process.env.NEXT_PUBLIC_API_URL;
 const USER_ID = "demo_user";
@@ -27,6 +29,7 @@ const DEFAULT_MANIFEST = `life:
 `;
 
 export default function ManifestPage() {
+  const { theme } = useTheme();
   const [code, setCode] = useState(DEFAULT_MANIFEST);
   const [saving, setSaving] = useState(false);
   const [parsed, setParsed] = useState<unknown>(() => parse(DEFAULT_MANIFEST));
@@ -127,7 +130,7 @@ export default function ManifestPage() {
               extensions={[yaml()]}
               onChange={handleChange}
               style={{ height: "100%", fontSize: "13px" }}
-              theme="light"
+              theme={theme === "dark" ? oneDark : "light"}
               basicSetup={{
                 lineNumbers: true,
                 foldGutter: true,

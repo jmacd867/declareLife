@@ -54,7 +54,7 @@ export default function SettingsPage() {
             <button
               onClick={toggleTheme}
               className={cn(
-                "relative w-12 h-6 rounded-full transition-colors duration-300 focus:outline-none focus:ring-2 focus:ring-primary/40",
+                "relative w-11 h-6 rounded-full border-2 border-transparent transition-colors duration-300 focus:outline-none focus:ring-2 focus:ring-primary/40",
                 isDark ? "bg-primary" : "bg-surface-container-high"
               )}
               aria-label="Toggle dark mode"
@@ -63,8 +63,8 @@ export default function SettingsPage() {
             >
               <span
                 className={cn(
-                  "absolute top-1 w-4 h-4 rounded-full bg-white shadow-sm transition-transform duration-300",
-                  isDark ? "translate-x-7" : "translate-x-1"
+                  "absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow-sm transition-transform duration-300",
+                  isDark ? "translate-x-5" : "translate-x-0"
                 )}
               />
             </button>
@@ -99,8 +99,11 @@ export default function SettingsPage() {
                     : "border-outline-variant/20 bg-surface-container hover:border-outline-variant/40"
                 )}
               >
-                <div className="w-full h-12 rounded-lg bg-surface-container-lowest border border-outline-variant/30 mb-3 flex items-end p-2">
-                  <div className="w-3/4 h-1.5 bg-surface-container-high rounded-full" />
+                <div
+                  className="w-full h-12 rounded-lg mb-3 flex items-end p-2"
+                  style={{ backgroundColor: "#1c2333", border: "1px solid #2e3a50" }}
+                >
+                  <div className="w-3/4 h-1.5 rounded-full" style={{ backgroundColor: "#2c3450" }} />
                 </div>
                 <p className={cn("text-xs font-semibold", isDark ? "text-primary" : "text-on-surface-variant")}>
                   Dark
