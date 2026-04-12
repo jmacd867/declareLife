@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useCallback, useEffect } from "react";
+import { cn } from "@/lib/utils";
 import dynamic from "next/dynamic";
 import { yaml } from "@codemirror/lang-yaml";
 import { oneDark } from "@codemirror/theme-one-dark";
@@ -126,10 +127,20 @@ export default function ManifestPage() {
             <button
               onClick={handleSave}
               disabled={saving || !!parseError}
-              className="flex items-center gap-2 bg-gradient-to-b from-primary to-primary-container text-on-primary text-sm font-semibold px-5 py-2.5 rounded-xl shadow-primary-glow hover:shadow-none transition-all disabled:opacity-50"
+              className={cn(
+                "flex items-center gap-2 text-sm font-semibold rounded-full px-5 py-2.5 transition-all duration-200 tracking-wide select-none",
+                saving || !!parseError
+                  ? "bg-surface-container text-on-surface-variant cursor-default"
+                  : "bg-on-surface text-background hover:opacity-80 active:scale-[0.97]"
+              )}
             >
               {saving ? (
-                "Saving..."
+                <>
+                  <svg className="animate-spin h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none">
+                    <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeDasharray="14 42" />
+                  </svg>
+                  Saving…
+                </>
               ) : (
                 <>
                   <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>save</span>

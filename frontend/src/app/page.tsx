@@ -272,19 +272,23 @@ export default function Dashboard() {
             <button
               onClick={runAgentCycle}
               disabled={isRunning}
-              className="flex items-center gap-2 bg-gradient-to-b from-primary to-primary-container text-on-primary text-sm font-semibold px-5 py-3 rounded-xl shadow-primary-glow hover:shadow-none transition-all disabled:opacity-60"
+              className={cn(
+                "flex items-center gap-2 text-sm font-semibold rounded-full px-5 py-2.5 transition-all duration-200 tracking-wide select-none",
+                isRunning
+                  ? "bg-surface-container text-on-surface-variant cursor-default"
+                  : "bg-on-surface text-background hover:opacity-80 active:scale-[0.97]"
+              )}
             >
               {isRunning ? (
                 <>
-                  <span className="flex h-2 w-2 relative">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-on-primary opacity-75" />
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-on-primary" />
-                  </span>
-                  Running...
+                  <svg className="animate-spin h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none">
+                    <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeDasharray="14 42" />
+                  </svg>
+                  Running…
                 </>
               ) : (
                 <>
-                  <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>bolt</span>
+                  <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>bolt</span>
                   Run Agent Cycle
                 </>
               )}
