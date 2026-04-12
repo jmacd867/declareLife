@@ -13,7 +13,7 @@ load_dotenv()
 from app.mock_apis import calendar, health, tasks
 
 DEMO_EVENTS = [
-    # VIOLATION: early meetings
+    # VIOLATION: early meeting — the primary demo violation ("I have a meeting at 8:30 AM")
     {
         "id": str(uuid.uuid4()),
         "title": "CS Study Group",
@@ -22,21 +22,13 @@ DEMO_EVENTS = [
         "day_of_week": "tuesday",
         "is_own": True,
     },
-    {
-        "id": str(uuid.uuid4()),
-        "title": "Professor Office Hours",
-        "start_time": "08:00",
-        "end_time": "09:00",
-        "day_of_week": "wednesday",
-        "is_own": True,
-    },
-    # Thursday overloaded — 5 meetings
+    # Normal meetings — no other early violations, keeps dashboard clean for demo narrative
     {
         "id": str(uuid.uuid4()),
         "title": "Team Standup",
         "start_time": "10:00",
         "end_time": "10:30",
-        "day_of_week": "thursday",
+        "day_of_week": "tuesday",
         "is_own": True,
     },
     {
@@ -44,7 +36,7 @@ DEMO_EVENTS = [
         "title": "Design Review",
         "start_time": "11:00",
         "end_time": "12:00",
-        "day_of_week": "thursday",
+        "day_of_week": "wednesday",
         "is_own": True,
     },
     {
@@ -63,14 +55,6 @@ DEMO_EVENTS = [
         "day_of_week": "thursday",
         "is_own": True,
     },
-    {
-        "id": str(uuid.uuid4()),
-        "title": "Club Meeting",
-        "start_time": "16:00",
-        "end_time": "17:00",
-        "day_of_week": "thursday",
-        "is_own": True,
-    },
 ]
 
 DEMO_SLEEP = [
@@ -85,7 +69,7 @@ DEMO_SLEEP = [
 
 DEMO_ACTIVITY = [
     {"date": "2026-04-05", "steps": 8200, "gym": False},
-    {"date": "2026-04-06", "steps": 12000, "gym": True},   # 1 gym session
+    {"date": "2026-04-06", "steps": 9500, "gym": False},   # 0 gym sessions ("zero gym sessions")
     {"date": "2026-04-07", "steps": 5000, "gym": False},
     {"date": "2026-04-08", "steps": 4500, "gym": False},
     {"date": "2026-04-09", "steps": 7800, "gym": False},
@@ -142,14 +126,14 @@ DEMO_CONSTRAINTS = [
         "key": "meetings",
         "label": "No Early Meetings",
         "desired": "after 10:00",
-        "actual": "8:30am booked Tuesday",
+        "actual": "8:30 AM booked Tuesday",
         "status": "violation",
     },
     {
         "key": "gym",
         "label": "Gym Sessions",
         "desired": "3× / week",
-        "actual": "1× this week",
+        "actual": "0× this week",
         "status": "violation",
     },
     {
@@ -163,8 +147,8 @@ DEMO_CONSTRAINTS = [
         "key": "meetings_per_day",
         "label": "Max Meetings / Day",
         "desired": "≤ 4",
-        "actual": "5 on Thursday",
-        "status": "warning",
+        "actual": "2 today",
+        "status": "ok",
     },
 ]
 
@@ -182,18 +166,18 @@ DEMO_VIOLATIONS = [
         "id": str(uuid.uuid4()),
         "constraint": "schedule.no_meetings_before",
         "desired": "no meetings before 10:00",
-        "actual": "CS Study Group at 08:30 Tuesday, Office Hours at 08:00 Wednesday",
+        "actual": "CS Study Group at 08:30 Tuesday",
         "severity": "P2",
-        "description": "2 meetings scheduled before 10:00 this week.",
+        "description": "Meeting scheduled before 10:00: CS Study Group at 8:30 AM Tuesday.",
         "status": "open",
     },
     {
         "id": str(uuid.uuid4()),
         "constraint": "fitness.gym_sessions_per_week",
         "desired": "3 sessions / week",
-        "actual": "1 session this week",
+        "actual": "0 sessions this week",
         "severity": "P2",
-        "description": "Only 1 gym session logged this week — 2 below target.",
+        "description": "Zero gym sessions logged this week — 3 below target.",
         "status": "open",
     },
     {
@@ -203,15 +187,6 @@ DEMO_VIOLATIONS = [
         "actual": "0h focus blocks scheduled",
         "severity": "P3",
         "description": "No deep work blocks scheduled today.",
-        "status": "open",
-    },
-    {
-        "id": str(uuid.uuid4()),
-        "constraint": "schedule.max_meetings_per_day",
-        "desired": "≤ 4 meetings / day",
-        "actual": "5 meetings on Thursday",
-        "severity": "P2",
-        "description": "Thursday is overloaded with 5 meetings — 1 over the daily limit.",
         "status": "open",
     },
 ]
@@ -277,8 +252,8 @@ def seed_firestore():
             "timestamp": _ts(-460),
             "agent": "drift",
             "action": "detected_violation",
-            "description": "2 meetings scheduled before 10:00 this week.",
-            "reasoning": "Desired: no meetings before 10:00 | Actual: 08:30 Tuesday, 08:00 Wednesday",
+            "description": "Meeting scheduled before 10:00: CS Study Group at 8:30 AM Tuesday.",
+            "reasoning": "Desired: no meetings before 10:00 | Actual: CS Study Group at 08:30 Tuesday",
             "confidence": 0.99,
             "status": "executed",
             "tool_called": "classify_violation",
@@ -290,8 +265,8 @@ def seed_firestore():
             "timestamp": _ts(-450),
             "agent": "drift",
             "action": "detected_violation",
-            "description": "Only 1 gym session logged this week — 2 below target.",
-            "reasoning": "Desired: 3 sessions / week | Actual: 1 session this week",
+            "description": "Zero gym sessions logged this week — 3 below target.",
+            "reasoning": "Desired: 3 sessions / week | Actual: 0 sessions this week",
             "confidence": 0.99,
             "status": "executed",
             "tool_called": "classify_violation",
@@ -313,29 +288,16 @@ def seed_firestore():
         },
         {
             "userId": "demo_user",
-            "timestamp": _ts(-430),
-            "agent": "drift",
-            "action": "detected_violation",
-            "description": "Thursday is overloaded with 5 meetings — 1 over the daily limit.",
-            "reasoning": "Desired: ≤ 4 meetings / day | Actual: 5 meetings on Thursday",
-            "confidence": 0.99,
-            "status": "executed",
-            "tool_called": "classify_violation",
-            "tool_params": {},
-            "tool_result": {"severity": "P2", "constraint": "schedule.max_meetings_per_day"},
-        },
-        {
-            "userId": "demo_user",
             "timestamp": _ts(-420),
             "agent": "remediation",
             "action": "generate_plan",
-            "description": "Generated remediation plan with 5 proposed actions for 5 violations.",
+            "description": "Generated remediation plan with 4 proposed actions for 4 violations.",
             "reasoning": "Used Gemini tool-calling to propose targeted fixes for each detected drift",
             "confidence": 0.93,
             "status": "executed",
             "tool_called": "generate_with_tools",
-            "tool_params": {"violation_count": 5},
-            "tool_result": {"action_count": 5, "plan_status": "pending_approval"},
+            "tool_params": {"violation_count": 4},
+            "tool_result": {"action_count": 4, "plan_status": "pending_approval"},
         },
     ]
 
@@ -345,50 +307,43 @@ def seed_firestore():
     # 4. plans — one pending_approval plan (fixed ID so agent cycle overwrites it cleanly)
     plan_id = "demo_user_current"
     proposed_actions = [
+        # Headline action 1 (demo script: "reschedule the early meeting")
+        {
+            "id": str(uuid.uuid4()),
+            "violation_id": DEMO_VIOLATIONS[1]["id"],
+            "tool_called": "reschedule_event",
+            "description": "Move CS Study Group from 08:30 to 10:00 on Tuesday.",
+            "confidence": 0.92,
+            "impact": "high",
+            "tool_params": {"event_title": "CS Study Group", "new_start_time": "10:00", "day_of_week": "tuesday"},
+        },
+        # Headline action 2 (demo script: "carve out gym blocks")
+        {
+            "id": str(uuid.uuid4()),
+            "violation_id": DEMO_VIOLATIONS[2]["id"],
+            "tool_called": "schedule_gym_sessions",
+            "description": "Block 3 gym sessions this week: Tuesday 07:00, Thursday 07:00, Saturday 09:00.",
+            "confidence": 0.88,
+            "impact": "high",
+            "tool_params": {"sessions": [{"day": "tuesday", "time": "07:00"}, {"day": "thursday", "time": "07:00"}, {"day": "saturday", "time": "09:00"}]},
+        },
         {
             "id": str(uuid.uuid4()),
             "violation_id": DEMO_VIOLATIONS[0]["id"],
             "tool_called": "set_bedtime_reminder",
             "description": "Set a 22:45 bedtime reminder to enforce the 23:00 lights-out target.",
             "confidence": 0.91,
-            "impact": "high",
+            "impact": "medium",
             "tool_params": {"reminder_time": "22:45", "message": "Wind down — lights out in 15 min."},
-        },
-        {
-            "id": str(uuid.uuid4()),
-            "violation_id": DEMO_VIOLATIONS[1]["id"],
-            "tool_called": "reschedule_event",
-            "description": "Move CS Study Group from 08:30 to 10:00 on Tuesday.",
-            "confidence": 0.88,
-            "impact": "high",
-            "tool_params": {"event_title": "CS Study Group", "new_start_time": "10:00", "day_of_week": "tuesday"},
-        },
-        {
-            "id": str(uuid.uuid4()),
-            "violation_id": DEMO_VIOLATIONS[2]["id"],
-            "tool_called": "schedule_gym_sessions",
-            "description": "Block gym sessions on Thursday 07:00 and Saturday 09:00 to hit the 3× weekly target.",
-            "confidence": 0.85,
-            "impact": "high",
-            "tool_params": {"sessions": [{"day": "thursday", "time": "07:00"}, {"day": "saturday", "time": "09:00"}]},
         },
         {
             "id": str(uuid.uuid4()),
             "violation_id": DEMO_VIOLATIONS[3]["id"],
             "tool_called": "create_focus_block",
-            "description": "Create a 09:00–11:00 deep work block for today.",
+            "description": "Create a 10:00–12:00 deep work block for today.",
             "confidence": 0.94,
-            "impact": "low",
-            "tool_params": {"title": "Deep Work", "start_time": "09:00", "end_time": "11:00", "date": "2026-04-11"},
-        },
-        {
-            "id": str(uuid.uuid4()),
-            "violation_id": DEMO_VIOLATIONS[4]["id"],
-            "tool_called": "reschedule_event",
-            "description": "Move Club Meeting from Thursday 16:00 to Friday 16:00 to bring Thursday under 4 meetings.",
-            "confidence": 0.82,
-            "impact": "high",
-            "tool_params": {"event_title": "Club Meeting", "new_day": "friday", "new_start_time": "16:00"},
+            "impact": "medium",
+            "tool_params": {"title": "Deep Work", "start_time": "10:00", "end_time": "12:00", "date": "2026-04-12"},
         },
     ]
 

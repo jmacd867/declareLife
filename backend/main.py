@@ -539,6 +539,30 @@ async def notify_morning_briefing(user_id: str = "demo_user"):
     return {"status": "sent" if sent else "no_token", "user_id": user_id}
 
 
+@app.post("/api/notify/register-token")
+async def register_fcm_token(user_id: str, token: str):
+    """Manually save an FCM token for a user (for testing)."""
+    db = get_db()
+    db.collection("fcm_tokens").document(user_id).set({
+        "token": token,
+        "userId": user_id,
+        "updatedAt": __import__("datetime").datetime.utcnow().isoformat(),
+    })
+    return {"status": "saved", "user_id": user_id}
+
+
+@app.get("/api/notify/check-token")
+async def check_fcm_token(user_id: str):
+    """Check whether an FCM token exists for a user (for debugging)."""
+    db = get_db()
+    doc = db.collection("fcm_tokens").document(user_id).get()
+    if not doc.exists:
+        return {"has_token": False, "user_id": user_id}
+    data = doc.to_dict()
+    token = data.get("token", "")
+    return {"has_token": bool(token), "user_id": user_id, "token_prefix": token[:20] + "…" if token else ""}
+
+
 # ─── Debug: list all calendars ───────────────────────────────────────────────
 
 @app.get("/api/debug/calendars")
