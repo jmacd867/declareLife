@@ -20,7 +20,7 @@ export interface ProposedAction {
   tool_called: string;
   description: string;
   confidence: number;
-  impact: "high" | "low";
+  impact: "high" | "medium" | "low";
   tool_params: Record<string, unknown>;
 }
 

@@ -101,7 +101,7 @@ class ProposedAction(BaseModel):
     tool_called: str
     description: str
     confidence: float = Field(ge=0.0, le=1.0)
-    impact: Literal["high", "low"]
+    impact: Literal["high", "medium", "low"]
     tool_params: dict[str, Any] = {}
 
 PlanStatus = Literal["pending_approval", "approved", "applied", "rejected"]
