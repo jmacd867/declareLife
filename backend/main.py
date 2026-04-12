@@ -536,7 +536,12 @@ async def notify_morning_briefing(user_id: str = "demo_user"):
         body="Your morning briefing is ready. Tap to hear today's status.",
         data={"type": "morning_briefing"},
     )
-    return {"status": "sent" if sent else "no_token", "user_id": user_id}
+    if sent is True:
+        return {"status": "sent", "user_id": user_id}
+    elif sent is False:
+        return {"status": "no_token", "user_id": user_id}
+    else:
+        return {"status": "send_failed", "error": sent, "user_id": user_id}
 
 
 @app.post("/api/notify/register-token")

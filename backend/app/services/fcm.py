@@ -11,10 +11,10 @@ from app.services.firebase import get_db
 logger = logging.getLogger(__name__)
 
 
-def send_push(user_id: str, title: str, body: str, data: dict[str, str] | None = None) -> bool:
+def send_push(user_id: str, title: str, body: str, data: dict[str, str] | None = None) -> bool | str:
     """
     Send a push notification to user_id.
-    Returns True if sent successfully, False if no token or send failed.
+    Returns True if sent successfully, False if no token, or an error string if send failed.
     data values must all be strings (FCM requirement).
     """
     db = get_db()
@@ -46,4 +46,4 @@ def send_push(user_id: str, title: str, body: str, data: dict[str, str] | None =
         return True
     except Exception as e:
         logger.error("FCM send failed for %s: %s", user_id, e)
-        return False
+        return str(e)
