@@ -14,6 +14,7 @@ node_modules/
 firebase-service-account.json
 **/firebase-service-account.json
 *.serviceAccount.json
+vertex-service-account.json
 
 # Next.js
 frontend/.next/
