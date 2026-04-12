@@ -309,13 +309,23 @@ export default function SchedulePage() {
           <div>
             <p className="text-sm text-error font-medium">{error}</p>
             {mode === "live" && error.includes("401") && (
-              <p className="text-xs text-error/70 mt-0.5">
-                Google Calendar not authorized. Visit{" "}
-                <a href={`${API}/api/auth/google/start?user_id=${userId}`} target="_blank" rel="noreferrer" className="underline">
-                  this link
-                </a>{" "}
-                to connect, then refresh.
-              </p>
+              <div className="mt-1.5 space-y-1">
+                <p className="text-xs text-error/70">
+                  Google Calendar is not authorized.
+                </p>
+                <a
+                  href={`${API}/api/auth/google/start?user_id=${userId}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-error bg-error/10 hover:bg-error/20 px-3 py-1.5 rounded-lg transition-colors"
+                >
+                  <span className="material-symbols-outlined" style={{ fontSize: "14px" }}>open_in_new</span>
+                  Connect Google Calendar
+                </a>
+                <p className="text-[10px] text-error/50">
+                  After authorizing, return here and refresh.
+                </p>
+              </div>
             )}
           </div>
         </div>
