@@ -32,6 +32,7 @@ export default function Dashboard() {
   const [isStreaming, setIsStreaming] = useState(false);
   const [animatingCards, setAnimatingCards] = useState<Set<string>>(new Set());
   const [googleConnected, setGoogleConnected] = useState<boolean | null>(null);
+  const [briefingState, setBriefingState] = useState<"idle" | "loading" | "playing">("idle");
 
   // Subscribe to audit trail — re-runs when userId changes
   useEffect(() => {
@@ -176,10 +177,32 @@ export default function Dashboard() {
   };
 
   const playMorningBriefing = async () => {
-    const res = await fetch(`${API}/api/morning-briefing?user_id=${userId}`);
-    if (res.ok) {
-      const { audio_url } = await res.json();
-      if (audio_url) new Audio(audio_url).play();
+    if (briefingState !== "idle") return;
+    setBriefingState("loading");
+
+    try {
+      const res = await fetch(`${API}/api/morning-briefing?user_id=${userId}`);
+      if (!res.ok) throw new Error(`Server error: ${res.status}`);
+
+      // Backend returns raw MP3 bytes — create a blob URL and play it
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const audio = new Audio(url);
+
+      audio.onplay = () => setBriefingState("playing");
+      audio.onended = () => {
+        setBriefingState("idle");
+        URL.revokeObjectURL(url);
+      };
+      audio.onerror = () => {
+        setBriefingState("idle");
+        URL.revokeObjectURL(url);
+      };
+
+      await audio.play();
+    } catch (err) {
+      console.error("Morning briefing failed:", err);
+      setBriefingState("idle");
     }
   };
 
@@ -239,10 +262,30 @@ export default function Dashboard() {
 
             <button
               onClick={playMorningBriefing}
-              className="flex items-center gap-2 text-sm font-medium text-on-surface-variant bg-surface-container-high hover:bg-surface-container-highest px-5 py-3 rounded-xl transition-all"
+              disabled={briefingState !== "idle"}
+              className="flex items-center gap-2 text-sm font-medium text-on-surface-variant bg-surface-container-high hover:bg-surface-container-highest px-5 py-3 rounded-xl transition-all disabled:opacity-60"
             >
-              <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>volume_up</span>
-              Morning Briefing
+              {briefingState === "loading" && (
+                <>
+                  <span className="flex h-2 w-2 relative">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-on-surface-variant opacity-75" />
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-on-surface-variant" />
+                  </span>
+                  Generating...
+                </>
+              )}
+              {briefingState === "playing" && (
+                <>
+                  <span className="material-symbols-outlined status-pulse" style={{ fontSize: "16px" }}>graphic_eq</span>
+                  Playing...
+                </>
+              )}
+              {briefingState === "idle" && (
+                <>
+                  <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>volume_up</span>
+                  Morning Briefing
+                </>
+              )}
             </button>
 
             {/* User toggle: demo ↔ live */}

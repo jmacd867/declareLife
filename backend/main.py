@@ -4,7 +4,7 @@ load_dotenv()
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import StreamingResponse, Response
 from sse_starlette.sse import EventSourceResponse
 
 from app.mock_apis import calendar, health, tasks
@@ -19,8 +19,6 @@ from app.services.firebase import get_db
 from app.services import gemini
 
 import yaml
-import httpx
-import json
 
 app = FastAPI(title="declare { life } API", version="0.1.0")
 
@@ -200,55 +198,62 @@ async def handle_incoming_invite(body: IncomingInviteRequest):
 
 @app.get("/api/morning-briefing")
 async def morning_briefing(user_id: str = "demo_user"):
-    """Generate a voice morning briefing via Gemini + ElevenLabs."""
+    """
+    Generate a spoken morning briefing:
+      1. Collect current state + run drift detection
+      2. Ask Gemini to write a concise briefing script
+      3. Synthesize with ElevenLabs and return raw MP3 bytes
+    """
+    from app.agents import monitoring, drift
+    from app.schemas.models import Manifest
+    from app.services.elevenlabs import synthesize
+
     db = get_db()
 
-    # Get current state summary
-    from app.agents import monitoring
-    from app.agents import drift
-    from app.schemas.models import Manifest
-
+    # Load manifest (fall back to defaults if not saved yet)
     doc = db.collection("manifests").document(user_id).get()
     manifest = Manifest(**(doc.to_dict().get("parsed", {}) if doc.exists else {}))
+
+    # Collect live state and detect violations
     state = await monitoring.collect(user_id)
     violations = drift.detect(manifest, state)
 
     slo_count = 5
     met_count = slo_count - len(violations)
+    violation_summary = (
+        "; ".join(v.description for v in violations) if violations else "none"
+    )
 
+    # Ask Gemini to write the briefing script
     briefing_text = await gemini.generate(
-        f"""Write a 30-second morning briefing for a life infrastructure system.
-        Stats: {met_count} of {slo_count} SLOs met.
-        Sleep: {state.avg_sleep_hours}h average (target: {manifest.life.sleep.minimum_hours}h).
-        Gym sessions this week: {state.gym_sessions_this_week} (target: {manifest.life.fitness.gym_sessions_per_week}).
-        Violations: {len(violations)} detected.
+        f"""Write a calm 20-second spoken morning briefing for a personal life infrastructure system.
 
-        Start with "Good morning." Be concise, professional, and use infrastructure metaphors.
+        Current stats:
+        - SLOs met: {met_count} of {slo_count}
+        - Average sleep: {state.avg_sleep_hours}h (target ≥ {manifest.life.sleep.minimum_hours}h)
+        - Gym sessions this week: {state.gym_sessions_this_week} (target {manifest.life.fitness.gym_sessions_per_week})
+        - Active violations: {len(violations)} — {violation_summary}
+
+        Rules:
+        - Start with exactly "Good morning."
+        - Be concise, authoritative, and use light infrastructure metaphors.
+        - Do not use markdown, bullet points, or special characters.
+        - Plain prose only — this will be read aloud by a voice synthesizer.
+        - End with one short actionable recommendation.
         """
     )
 
-    audio_url = None
-    elevenlabs_key = os.getenv("ELEVENLABS_API_KEY")
-    if elevenlabs_key:
-        async with httpx.AsyncClient() as client:
-            resp = await client.post(
-                "https://api.elevenlabs.io/v1/text-to-speech/21m00Tcm4TlvDq8ikWAM",
-                headers={
-                    "xi-api-key": elevenlabs_key,
-                    "Content-Type": "application/json",
-                },
-                json={
-                    "text": briefing_text,
-                    "model_id": "eleven_turbo_v2_5",
-                    "voice_settings": {"stability": 0.5, "similarity_boost": 0.75},
-                },
-            )
-            if resp.status_code == 200:
-                # In production, upload audio to Firebase Storage and return URL
-                # For demo, return base64 or serve directly
-                audio_url = None  # TODO: Aleks wires Firebase Storage
+    # Synthesize speech and return audio bytes directly
+    try:
+        audio_bytes = await synthesize(briefing_text)
+    except RuntimeError as e:
+        raise HTTPException(status_code=503, detail=str(e))
 
-    return {"text": briefing_text, "audio_url": audio_url}
+    return Response(
+        content=audio_bytes,
+        media_type="audio/mpeg",
+        headers={"X-Briefing-Text": briefing_text[:200]},  # preview for debugging
+    )
 
 
 # ─── Seed Reset Endpoint ──────────────────────────────────────────────────────
