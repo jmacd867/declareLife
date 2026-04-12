@@ -370,7 +370,7 @@ def seed_all():
     print("Mock APIs seeded:")
     print(f"  Calendar: {len(DEMO_EVENTS)} events ({sum(1 for e in DEMO_EVENTS if int(e['start_time'].split(':')[0]) < 10)} early)")
     print(f"  Sleep: {len(DEMO_SLEEP)} nights, avg {sum(r['hours'] for r in DEMO_SLEEP[-3:]) / 3:.1f}h (last 3 nights)")
-    print(f"  Gym: {sum(1 for r in DEMO_ACTIVITY if r['gym'])} sessions this week")
+    print(f"  Gym: {sum(1 for r in DEMO_ACTIVITY if r['gym'])} sessions this week (violation: 0 of 3 target)")
     seed_firestore()
 
 
