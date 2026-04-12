@@ -190,12 +190,29 @@ async def decide_action(plan_id: str, action_id: str, body: ActionDecisionReques
         event_id = params.get("event_id")
 
         if tool == "decline_event" and params.get("organizer"):
-            # Incoming invite — user confirmed decline; mark invite as declined and close plan
+            # Incoming invite — user rejected the agent's decline proposal, meaning they want to accept it
+            from app.agents.remediation import _execute_tool
+            from app.services import google_oauth
+            creds = google_oauth.get_credentials(user_id) if user_id != "demo_user" else None
+            result = await _execute_tool("accept_event", params, creds=creds)
             if event_id:
                 try:
-                    db.collection("incoming_invites").document(event_id).update({"status": "declined"})
+                    db.collection("incoming_invites").document(event_id).update({"status": "accepted"})
                 except Exception:
                     pass
+            db.collection("audit_trail").document().set({
+                "userId": user_id,
+                "timestamp": __import__("datetime").datetime.utcnow().isoformat(),
+                "agent": "orchestrator",
+                "action": "accepted_incoming_invite",
+                "description": f'User overrode agent — created calendar event: "{params.get("title")}" at {params.get("start_time")} on {params.get("date")}',
+                "reasoning": "User rejected the agent's decline proposal — event added to calendar.",
+                "confidence": 1.0,
+                "status": "executed",
+                "tool_called": "accept_event",
+                "tool_params": params,
+                "tool_result": result,
+            })
             plan_doc_id = f"{user_id}_current"
             db.collection("plans").document(plan_doc_id).update({"status": "applied"})
         elif event_id:
