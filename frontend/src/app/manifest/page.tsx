@@ -9,9 +9,9 @@ const CodeMirror = dynamic(() => import("@uiw/react-codemirror"), { ssr: false }
 import { parse } from "yaml";
 import { toast } from "sonner";
 import { useTheme } from "@/lib/ThemeContext";
+import { useAuth } from "@/lib/AuthContext";
 
 const API = process.env.NEXT_PUBLIC_API_URL;
-const USER_ID = "demo_user";
 
 const DEFAULT_MANIFEST = `life:
   sleep:
@@ -32,6 +32,8 @@ const DEFAULT_MANIFEST = `life:
 
 export default function ManifestPage() {
   const { theme } = useTheme();
+  const { user } = useAuth();
+  const userId = user?.uid ?? "demo_user";
   const [code, setCode] = useState(DEFAULT_MANIFEST);
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -40,7 +42,7 @@ export default function ManifestPage() {
 
   // Load saved manifest from backend on mount
   useEffect(() => {
-    fetch(`${API}/api/manifest?user_id=${USER_ID}`)
+    fetch(`${API}/api/manifest?user_id=${userId}`)
       .then((r) => r.json())
       .then((data) => {
         if (data.manifest_yaml) {
@@ -78,7 +80,7 @@ export default function ManifestPage() {
       const res = await fetch(`${API}/api/manifest`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ user_id: USER_ID, manifest_yaml: code }),
+        body: JSON.stringify({ user_id: userId, manifest_yaml: code }),
       });
       if (res.ok) {
         toast.success("Manifest saved — agent will enforce on next cycle");
