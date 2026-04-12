@@ -7,10 +7,15 @@ import { AuthProvider } from "@/lib/AuthContext";
 import AuthGuard from "@/components/AuthGuard";
 import { Toaster } from "sonner";
 import NotificationPermissionBanner from "@/components/NotificationPermissionBanner";
+import PushNotificationListener from "@/components/PushNotificationListener";
 
 export const metadata: Metadata = {
   title: "declare { life }",
   description: "Infrastructure-as-code for your personal operating system",
+  icons: {
+    icon: "/icons/icon-192.png",
+    apple: "/icons/icon-192.png",
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -51,6 +56,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 }}
               />
               <NotificationPermissionBanner />
+              <PushNotificationListener />
             </AuthGuard>
           </AuthProvider>
         </ThemeProvider>
