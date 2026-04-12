@@ -17,7 +17,9 @@ export default function Sidebar() {
   const { theme, toggleTheme } = useTheme();
 
   return (
-    <aside className="h-full w-64 fixed left-0 top-0 bg-surface-container-lowest/80 backdrop-blur-md flex flex-col p-6 gap-8 border-r border-outline-variant/20 z-50">
+    <>
+    {/* Desktop sidebar */}
+    <aside className="hidden md:flex h-full w-64 fixed left-0 top-0 bg-surface-container-lowest/80 backdrop-blur-md flex-col p-6 gap-8 border-r border-outline-variant/20 z-50">
       {/* Brand */}
       <div className="flex items-center gap-3">
         <div className="w-10 h-10 rounded-xl bg-gradient-to-b from-primary to-primary-container flex items-center justify-center shadow-primary-glow shrink-0">
@@ -101,5 +103,36 @@ export default function Sidebar() {
         </div>
       </div>
     </aside>
+
+    {/* Mobile bottom nav */}
+    <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-surface-container-lowest/95 backdrop-blur-md border-t border-outline-variant/20 flex items-center justify-around px-2 py-2">
+      {navLinks.map(({ href, icon, label }) => {
+        const isActive = pathname === href;
+        return (
+          <Link
+            key={href}
+            href={href}
+            className={cn(
+              "flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-xl transition-all duration-200 min-w-0",
+              isActive ? "text-primary" : "text-on-surface-variant"
+            )}
+          >
+            <span
+              className="material-symbols-outlined"
+              style={{
+                fontSize: "22px",
+                fontVariationSettings: isActive ? "'FILL' 1, 'wght' 500" : "'FILL' 0, 'wght' 400",
+              }}
+            >
+              {icon}
+            </span>
+            <span className={cn("text-[10px] font-semibold tracking-wide", isActive ? "text-primary" : "text-on-surface-variant")}>
+              {label}
+            </span>
+          </Link>
+        );
+      })}
+    </nav>
+    </>
   );
 }

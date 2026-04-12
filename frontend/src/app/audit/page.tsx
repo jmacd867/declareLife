@@ -55,15 +55,15 @@ export default function AuditPage() {
   };
 
   return (
-    <main className="pt-10 pb-16 px-12 min-h-screen">
+    <main className="pt-8 pb-16 px-4 md:px-12 min-h-screen">
       {/* Page header */}
       <div className="mb-8">
         <span className="text-xs font-bold uppercase tracking-widest text-primary mb-3 block">
           Immutable History
         </span>
-        <div className="flex items-end justify-between">
+        <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
           <div>
-            <h1 className="text-4xl font-extrabold tracking-tighter text-on-surface leading-none mb-2">
+            <h1 className="text-3xl md:text-4xl font-extrabold tracking-tighter text-on-surface leading-none mb-2">
               Audit Trail
             </h1>
             <p className="text-base text-on-surface-variant">
@@ -99,8 +99,60 @@ export default function AuditPage() {
         </div>
       </div>
 
-      {/* Audit table */}
-      <div className="bg-surface-container-lowest rounded-3xl border border-outline-variant/15 shadow-ambient overflow-hidden">
+      {/* Mobile card list */}
+      <div className="md:hidden space-y-3">
+        {filtered.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-20 text-on-surface-variant bg-surface-container-lowest rounded-3xl border border-outline-variant/15">
+            <span className="material-symbols-outlined text-4xl mb-3 opacity-40">gavel</span>
+            <p className="text-sm">No audit entries yet.</p>
+          </div>
+        ) : filtered.map((entry) => (
+          <div
+            key={entry.id}
+            className="bg-surface-container-lowest rounded-2xl border border-outline-variant/15 shadow-ambient overflow-hidden"
+          >
+            <div
+              className="flex items-start justify-between gap-3 p-4 cursor-pointer"
+              onClick={() => toggleExpand(entry.id)}
+            >
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2 mb-1.5">
+                  <span className={cn("text-[10px] font-bold px-2 py-0.5 rounded-full", agentBadgeColors[entry.agent])}>
+                    {entry.agent}
+                  </span>
+                  <span className={cn("text-[10px] font-semibold", statusColors[entry.status])}>
+                    {entry.status}
+                  </span>
+                </div>
+                <p className="text-sm text-on-surface leading-snug">{entry.description}</p>
+                <p className="text-[11px] text-on-surface-variant font-mono mt-1.5">
+                  {formatTimestamp(entry.timestamp)}
+                </p>
+              </div>
+              <span className="material-symbols-outlined text-on-surface-variant shrink-0 mt-0.5" style={{ fontSize: "16px" }}>
+                {expanded.has(entry.id) ? "expand_less" : "expand_more"}
+              </span>
+            </div>
+            {expanded.has(entry.id) && (
+              <div className="border-t border-surface-container px-4 pb-4 pt-3 space-y-3 bg-surface-container-low/30">
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant mb-1.5">Reasoning</p>
+                  <p className="text-xs text-on-surface-variant leading-relaxed bg-surface-container rounded-xl p-3">
+                    {entry.reasoning || "No reasoning captured."}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant mb-1.5">Tool</p>
+                  <p className="text-xs font-mono text-secondary bg-surface-container rounded-xl p-3">{entry.tool_called}()</p>
+                </div>
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+
+      {/* Desktop table */}
+      <div className="hidden md:block bg-surface-container-lowest rounded-3xl border border-outline-variant/15 shadow-ambient overflow-hidden">
         {filtered.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 text-on-surface-variant">
             <span className="material-symbols-outlined text-4xl mb-3 opacity-40">gavel</span>
@@ -129,18 +181,11 @@ export default function AuditPage() {
                       {formatTimestamp(entry.timestamp)}
                     </td>
                     <td className="py-4 pr-4">
-                      <span
-                        className={cn(
-                          "text-[10px] font-bold px-2 py-1 rounded-full",
-                          agentBadgeColors[entry.agent]
-                        )}
-                      >
+                      <span className={cn("text-[10px] font-bold px-2 py-1 rounded-full", agentBadgeColors[entry.agent])}>
                         {entry.agent}
                       </span>
                     </td>
-                    <td className="py-4 pr-4 text-sm text-on-surface max-w-xs">
-                      {entry.description}
-                    </td>
+                    <td className="py-4 pr-4 text-sm text-on-surface max-w-xs">{entry.description}</td>
                     <td className="py-4 pr-4 hidden lg:table-cell">
                       <span className="text-xs font-mono text-secondary">{entry.tool_called}()</span>
                     </td>
@@ -151,47 +196,31 @@ export default function AuditPage() {
                     </td>
                     <td className="py-4 pr-6 text-right">
                       <div className="flex items-center justify-end gap-4">
-                        <span className={cn("text-xs font-semibold", statusColors[entry.status])}>
-                          {entry.status}
-                        </span>
-                        <span
-                          className="material-symbols-outlined text-on-surface-variant"
-                          style={{ fontSize: "16px" }}
-                        >
+                        <span className={cn("text-xs font-semibold", statusColors[entry.status])}>{entry.status}</span>
+                        <span className="material-symbols-outlined text-on-surface-variant" style={{ fontSize: "16px" }}>
                           {expanded.has(entry.id) ? "expand_less" : "expand_more"}
                         </span>
                       </div>
                     </td>
                   </tr>
-
-                  {/* Expanded reasoning row */}
                   {expanded.has(entry.id) && (
-                    <tr
-                      key={`${entry.id}-expanded`}
-                      className="border-b border-surface-container bg-surface-container-low/30 animate-fade-in"
-                    >
+                    <tr key={`${entry.id}-expanded`} className="border-b border-surface-container bg-surface-container-low/30 animate-fade-in">
                       <td colSpan={6} className="px-6 pb-6 pt-4">
                         <div className="grid grid-cols-3 gap-4">
-                          <div className="col-span-1">
-                            <p className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant mb-2">
-                              Gemini Reasoning
-                            </p>
+                          <div>
+                            <p className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant mb-2">Gemini Reasoning</p>
                             <p className="text-xs text-on-surface-variant leading-relaxed bg-surface-container rounded-xl p-3">
                               {entry.reasoning || "No reasoning captured."}
                             </p>
                           </div>
                           <div>
-                            <p className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant mb-2">
-                              Tool Params
-                            </p>
+                            <p className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant mb-2">Tool Params</p>
                             <pre className="bg-surface-container rounded-xl p-3 text-xs text-secondary font-mono overflow-auto">
                               {JSON.stringify(entry.tool_params, null, 2)}
                             </pre>
                           </div>
                           <div>
-                            <p className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant mb-2">
-                              Tool Result
-                            </p>
+                            <p className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant mb-2">Tool Result</p>
                             <pre className="bg-surface-container rounded-xl p-3 text-xs text-status-healthy font-mono overflow-auto">
                               {JSON.stringify(entry.tool_result, null, 2)}
                             </pre>

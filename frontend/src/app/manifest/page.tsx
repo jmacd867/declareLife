@@ -91,13 +91,13 @@ export default function ManifestPage() {
   };
 
   return (
-    <main className="pt-10 pb-16 px-12 min-h-screen">
+    <main className="pt-8 pb-16 px-4 md:px-12 min-h-screen">
       {/* Page header */}
       <div className="mb-8">
         <span className="text-xs font-bold uppercase tracking-widest text-primary mb-3 block">
           Declarative Configuration
         </span>
-        <div className="flex items-end justify-between">
+        <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
           <div>
             <h1 className="text-4xl font-extrabold tracking-tighter text-on-surface leading-none mb-2">
               life.manifest
@@ -138,13 +138,13 @@ export default function ManifestPage() {
       </div>
 
       {/* Editor + parsed view */}
-      <div className="grid grid-cols-2 gap-6 h-[calc(100vh-14rem)]">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:h-[calc(100vh-14rem)]">
         {/* Editor panel */}
         <div className="flex flex-col">
           <p className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant mb-2">
             Editor
           </p>
-          <div className="flex-1 rounded-3xl overflow-hidden border border-outline-variant/15 shadow-ambient relative">
+          <div className="h-72 md:flex-1 rounded-3xl overflow-hidden border border-outline-variant/15 shadow-ambient relative">
             {loading && (
               <div className="absolute inset-0 z-10 flex items-center justify-center bg-surface-container-lowest/80">
                 <span className="text-xs text-on-surface-variant">Loading manifest...</span>
@@ -171,7 +171,7 @@ export default function ManifestPage() {
           <p className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant mb-2">
             Parsed Constraints
           </p>
-          <div className="flex-1 rounded-3xl border border-outline-variant/15 shadow-ambient bg-surface-container-lowest p-6 overflow-auto">
+          <div className="h-72 md:flex-1 rounded-3xl border border-outline-variant/15 shadow-ambient bg-surface-container-lowest p-6 overflow-auto">
             {parseError ? (
               <div className="flex items-start gap-3 text-sm text-status-violation">
                 <span className="material-symbols-outlined shrink-0" style={{ fontSize: "18px" }}>error</span>

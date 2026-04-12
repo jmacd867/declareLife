@@ -18,6 +18,7 @@ from app.schemas.models import (
 from app.services.firebase import get_db
 from app.services import gemini
 from app.services import google_oauth
+from app.services.fcm import send_push
 
 import yaml
 
@@ -255,6 +256,24 @@ async def morning_briefing(user_id: str = "demo_user"):
         media_type="audio/mpeg",
         headers={"X-Briefing-Text": briefing_text[:200]},  # preview for debugging
     )
+
+
+# ─── Morning Briefing Notification (called by Cloud Scheduler) ─────────────────
+
+@app.post("/api/notify/morning-briefing")
+async def notify_morning_briefing(user_id: str = "demo_user"):
+    """
+    Send a push notification that the morning briefing is ready.
+    Called by GCP Cloud Scheduler at 8 AM daily.
+    Does NOT generate audio — just sends the push.
+    """
+    sent = send_push(
+        user_id,
+        title="Good morning.",
+        body="Your morning briefing is ready. Tap to hear today's status.",
+        data={"type": "morning_briefing"},
+    )
+    return {"status": "sent" if sent else "no_token", "user_id": user_id}
 
 
 # ─── Google OAuth ─────────────────────────────────────────────────────────────
