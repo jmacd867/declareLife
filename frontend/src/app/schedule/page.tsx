@@ -216,7 +216,7 @@ export default function SchedulePage() {
             </p>
           </div>
 
-          <div className="flex flex-col items-end gap-3">
+          <div className="flex flex-col items-start md:items-end gap-2">
             {/* Demo / Live toggle */}
             <div className="flex items-center gap-1 bg-surface-container rounded-xl p-1">
               {(["demo", "live"] as Mode[]).map((m) => (
@@ -235,16 +235,16 @@ export default function SchedulePage() {
               ))}
             </div>
 
-            {/* Legend */}
-            <div className="flex items-center gap-3 flex-wrap justify-end">
+            {/* Legend — hidden on smallest screens to avoid clutter */}
+            <div className="hidden sm:flex items-center gap-2 flex-wrap md:justify-end">
               {(["gym", "deep_work", "class", "meeting", "other"] as EventType[]).map((t) => (
-                <span key={t} className="flex items-center gap-1.5 text-[11px] text-on-surface-variant">
-                  <span className={cn("w-2 h-2 rounded-full", TYPE[t].dot)} />
+                <span key={t} className="flex items-center gap-1 text-[11px] text-on-surface-variant">
+                  <span className={cn("w-2 h-2 rounded-full shrink-0", TYPE[t].dot)} />
                   {TYPE[t].label}
                 </span>
               ))}
-              <span className="flex items-center gap-1.5 text-[11px] text-on-surface-variant">
-                <span className="w-2 h-2 rounded-full bg-secondary opacity-60 border border-secondary" />
+              <span className="flex items-center gap-1 text-[11px] text-on-surface-variant">
+                <span className="w-2 h-2 rounded-full shrink-0 bg-secondary opacity-60 border border-secondary" />
                 Proposed
               </span>
             </div>
@@ -262,31 +262,35 @@ export default function SchedulePage() {
           Prev
         </button>
 
-        <div className="flex items-center gap-3">
-          <span className="text-sm font-bold text-on-surface">
-            {formatMonthRange(weekMonday)}
-          </span>
-          <span className="text-xs text-on-surface-variant">
-            {toISODate(weekMonday)} – {toISODate(addDays(weekMonday, 6))}
-          </span>
-          {!isCurrentWeek && (
-            <button
-              onClick={() => { const d = new Date(); d.setHours(0,0,0,0); setWeekMonday(d); }}
-              className="text-[11px] font-bold text-primary bg-primary-fixed/30 hover:bg-primary-fixed/50 px-2.5 py-1 rounded-full transition-colors"
-            >
-              Today
-            </button>
-          )}
-          {source && (
-            <span className={cn(
-              "text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full",
-              source === "google"
-                ? "bg-primary-fixed/60 text-on-primary-fixed-variant"
-                : "bg-surface-container text-on-surface-variant"
-            )}>
-              {source === "google" ? "Google Calendar" : "Demo"}
+        <div className="flex flex-col items-center gap-1">
+          <div className="flex items-center gap-2">
+            <span className="text-sm font-bold text-on-surface">
+              {formatMonthRange(weekMonday)}
             </span>
-          )}
+            {!isCurrentWeek && (
+              <button
+                onClick={() => { const d = new Date(); d.setHours(0,0,0,0); setWeekMonday(d); }}
+                className="text-[11px] font-bold text-primary bg-primary-fixed/30 hover:bg-primary-fixed/50 px-2.5 py-1 rounded-full transition-colors"
+              >
+                Today
+              </button>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="hidden sm:inline text-xs text-on-surface-variant">
+              {toISODate(weekMonday)} – {toISODate(addDays(weekMonday, 6))}
+            </span>
+            {source && (
+              <span className={cn(
+                "text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full",
+                source === "google"
+                  ? "bg-primary-fixed/60 text-on-primary-fixed-variant"
+                  : "bg-surface-container text-on-surface-variant"
+              )}>
+                {source === "google" ? "GCal" : "Demo"}
+              </span>
+            )}
+          </div>
         </div>
 
         <button
@@ -305,13 +309,23 @@ export default function SchedulePage() {
           <div>
             <p className="text-sm text-error font-medium">{error}</p>
             {mode === "live" && error.includes("401") && (
-              <p className="text-xs text-error/70 mt-0.5">
-                Google Calendar not authorized. Visit{" "}
-                <a href={`${API}/api/auth/google/start?user_id=${userId}`} target="_blank" rel="noreferrer" className="underline">
-                  this link
-                </a>{" "}
-                to connect, then refresh.
-              </p>
+              <div className="mt-1.5 space-y-1">
+                <p className="text-xs text-error/70">
+                  Google Calendar is not authorized.
+                </p>
+                <a
+                  href={`${API}/api/auth/google/start?user_id=${userId}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-error bg-error/10 hover:bg-error/20 px-3 py-1.5 rounded-lg transition-colors"
+                >
+                  <span className="material-symbols-outlined" style={{ fontSize: "14px" }}>open_in_new</span>
+                  Connect Google Calendar
+                </a>
+                <p className="text-[10px] text-error/50">
+                  After authorizing, return here and refresh.
+                </p>
+              </div>
             )}
           </div>
         </div>
@@ -319,11 +333,20 @@ export default function SchedulePage() {
 
       {/* ── Calendar grid ─────────────────────────────────────────────── */}
       {loading ? (
-        <div className="grid grid-cols-2 md:grid-cols-7 gap-3 mb-6">
-          {DAY_NAMES.map((d) => (
-            <div key={d} className="bg-surface-container-lowest rounded-3xl border border-outline-variant/15 p-4 animate-pulse min-h-[140px]" />
-          ))}
-        </div>
+        <>
+          {/* Desktop skeleton */}
+          <div className="hidden md:grid md:grid-cols-7 gap-3 mb-6">
+            {DAY_NAMES.map((d) => (
+              <div key={d} className="bg-surface-container-lowest rounded-3xl border border-outline-variant/15 p-4 animate-pulse min-h-[140px]" />
+            ))}
+          </div>
+          {/* Mobile skeleton */}
+          <div className="md:hidden space-y-3 mb-6">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="bg-surface-container-lowest rounded-3xl border border-outline-variant/15 p-4 animate-pulse min-h-[80px]" />
+            ))}
+          </div>
+        </>
       ) : (
         <>
           {/* Desktop 7-col grid */}
@@ -384,7 +407,7 @@ export default function SchedulePage() {
           {/* ── List view ─────────────────────────────────────────────── */}
           {totalEvents > 0 && (
             <div className="bg-surface-container-lowest rounded-3xl border border-outline-variant/15 shadow-ambient overflow-hidden mb-6">
-              <div className="px-6 py-5 border-b border-surface-container flex items-center justify-between">
+              <div className="px-4 md:px-6 py-5 border-b border-surface-container flex items-center justify-between">
                 <div>
                   <h2 className="text-base font-bold tracking-tight text-on-surface">All Events</h2>
                   <p className="text-xs text-on-surface-variant mt-0.5">Chronological — Mon → Sun</p>
@@ -402,7 +425,7 @@ export default function SchedulePage() {
                   return (
                     <div key={`list-${ev.id}-${ev.source}-${i}`}>
                       {showDayHeader && (
-                        <div className={cn("px-6 py-2 flex items-center gap-2", isToday ? "bg-primary/5" : "bg-surface-container-low/40")}>
+                        <div className={cn("px-4 md:px-6 py-2 flex items-center gap-2", isToday ? "bg-primary/5" : "bg-surface-container-low/40")}>
                           <span className={cn("text-[10px] font-bold uppercase tracking-widest", isToday ? "text-primary" : "text-on-surface-variant")}>
                             {DAY_FULL[colDate.getDay() === 0 ? 6 : colDate.getDay() - 1]} {colDate.getDate()} {MONTH_SHORT[colDate.getMonth()]}
                           </span>
@@ -470,20 +493,20 @@ function ListEventRow({ ev, showDay }: { ev: DisplayEvent; showDay: boolean }) {
 
   return (
     <div className={cn(
-      "px-6 py-3.5 flex items-center gap-4 hover:bg-surface-container-low/30 transition-colors",
+      "px-4 md:px-6 py-3.5 flex items-center gap-3 hover:bg-surface-container-low/30 transition-colors",
       isProposed && "bg-secondary-fixed/5"
     )}>
-      <div className={cn("w-2.5 h-2.5 rounded-full shrink-0", t.dot)} />
+      <div className={cn("w-2 h-2 rounded-full shrink-0", t.dot)} />
       {showDay && (
-        <span className="w-10 text-[10px] font-bold uppercase tracking-wide text-on-surface-variant shrink-0">
+        <span className="w-8 text-[10px] font-bold uppercase tracking-wide text-on-surface-variant shrink-0">
           {DAY_SHORT[dayIdx]}
         </span>
       )}
-      <div className="w-28 shrink-0">
-        <p className="text-xs font-mono tabular-nums text-on-surface-variant">
+      <div className="w-20 md:w-28 shrink-0">
+        <p className="text-xs font-mono tabular-nums text-on-surface-variant leading-tight">
           {ev.start_time}
           {ev.end_time && ev.end_time !== ev.start_time && (
-            <span className="text-on-surface-variant/50"> – {ev.end_time}</span>
+            <span className="hidden sm:inline text-on-surface-variant/50"> – {ev.end_time}</span>
           )}
         </p>
       </div>
@@ -491,15 +514,15 @@ function ListEventRow({ ev, showDay }: { ev: DisplayEvent; showDay: boolean }) {
         <p className="text-sm font-semibold text-on-surface truncate">{ev.title}</p>
         {isProposed && <p className="text-[10px] text-secondary font-semibold">Agent proposed</p>}
       </div>
-      <div className="flex items-center gap-2 shrink-0">
-        <span className={cn("text-[10px] font-bold px-2 py-0.5 rounded-full border", t.bg, t.text, t.border)}>
+      <div className="flex items-center gap-1.5 shrink-0">
+        <span className={cn("text-[10px] font-bold px-2 py-0.5 rounded-full border hidden sm:inline-block", t.bg, t.text, t.border)}>
           {t.label}
         </span>
         {ev.source === "google" && (
           <span className="material-symbols-outlined text-on-surface-variant/40" style={{ fontSize: "14px" }}>cloud</span>
         )}
         {isProposed && (
-          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-secondary-fixed text-on-secondary-fixed-variant">proposed</span>
+          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-secondary-fixed text-on-secondary-fixed-variant hidden sm:inline-block">proposed</span>
         )}
       </div>
     </div>

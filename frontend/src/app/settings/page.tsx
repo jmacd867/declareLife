@@ -1,10 +1,14 @@
 "use client";
 
 import { useTheme } from "@/lib/ThemeContext";
+import { useAuth } from "@/lib/AuthContext";
+import { auth } from "@/lib/firebase";
+import { signOut } from "firebase/auth";
 import { cn } from "@/lib/utils";
 
 export default function SettingsPage() {
   const { theme, toggleTheme } = useTheme();
+  const { user } = useAuth();
   const isDark = theme === "dark";
 
   return (
@@ -23,6 +27,47 @@ export default function SettingsPage() {
       </div>
 
       <div className="max-w-2xl space-y-6">
+        {/* Account card */}
+        <div className="bg-surface-container-lowest rounded-3xl border border-outline-variant/20 shadow-ambient overflow-hidden">
+          <div className="px-5 md:px-8 py-5 border-b border-surface-container">
+            <p className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">
+              Account
+            </p>
+          </div>
+
+          <div className="px-5 md:px-8 py-6 flex items-center gap-4">
+            {user?.photoURL ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={user.photoURL}
+                alt={user.displayName ?? "User"}
+                className="w-12 h-12 rounded-full shrink-0 object-cover"
+              />
+            ) : (
+              <div className="w-12 h-12 rounded-full bg-primary-fixed flex items-center justify-center shrink-0">
+                <span className="material-symbols-outlined text-on-primary-fixed" style={{ fontSize: "22px" }}>
+                  person
+                </span>
+              </div>
+            )}
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-semibold text-on-surface truncate">
+                {user?.displayName ?? "Demo Session"}
+              </p>
+              <p className="text-xs text-on-surface-variant truncate">
+                {user?.email ?? "demo@declarelife.io"}
+              </p>
+            </div>
+            <button
+              onClick={() => signOut(auth)}
+              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-surface-container hover:bg-surface-container-high text-sm font-medium text-on-surface-variant hover:text-on-surface transition-all shrink-0"
+            >
+              <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>logout</span>
+              <span className="hidden sm:inline">Sign out</span>
+            </button>
+          </div>
+        </div>
+
         {/* Appearance card */}
         <div className="bg-surface-container-lowest rounded-3xl border border-outline-variant/20 shadow-ambient overflow-hidden">
           <div className="px-5 md:px-8 py-5 border-b border-surface-container">
