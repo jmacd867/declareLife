@@ -7,13 +7,18 @@ from google.genai import types
 _client = None
 
 def _setup_vertex_credentials():
-    """Write GOOGLE_APPLICATION_CREDENTIALS_JSON to a temp file if set."""
+    """Write GOOGLE_APPLICATION_CREDENTIALS_JSON to a temp file if set.
+    Always takes precedence over GOOGLE_APPLICATION_CREDENTIALS file path."""
     json_str = os.getenv("GOOGLE_APPLICATION_CREDENTIALS_JSON")
-    if json_str and not os.getenv("GOOGLE_APPLICATION_CREDENTIALS"):
-        tmp = tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False)
-        tmp.write(json_str)
-        tmp.flush()
-        os.environ["GOOGLE_APPLICATION_CREDENTIALS"] = tmp.name
+    if json_str:
+        try:
+            json.loads(json_str)  # validate before writing
+            tmp = tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False)
+            tmp.write(json_str)
+            tmp.flush()
+            os.environ["GOOGLE_APPLICATION_CREDENTIALS"] = tmp.name
+        except json.JSONDecodeError as e:
+            print(f"[gemini] GOOGLE_APPLICATION_CREDENTIALS_JSON is invalid JSON: {e}")
 
 def get_client() -> genai.Client:
     global _client
