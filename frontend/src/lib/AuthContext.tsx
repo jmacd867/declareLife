@@ -23,6 +23,14 @@ const DEFAULT_MANIFEST_YAML = `life:
     max_meetings_per_day: 4
     deep_work_hours: 2.0
     deep_work_preference: morning
+    weekday:
+      no_meetings_before: "10:00"
+      max_meetings_per_day: 4
+    weekend:
+      no_meetings_before: "12:00"
+      max_meetings_per_day: 2
+      no_meetings: false
+    auto_respond: false  # if true, agent sends replies without asking you first
   fitness:
     gym_sessions_per_week: 3
     preferred_days: [tuesday, thursday, saturday]

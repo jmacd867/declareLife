@@ -3,9 +3,23 @@ DriftDetectionAgent — compares manifest desired state vs actual state,
 produces Violation[] with severity classifications
 """
 from app.schemas.models import Manifest, CurrentState, Violation
+from app.services.firebase import get_db
+
+
+def _get_whitelisted_event_ids(user_id: str) -> set[str]:
+    """Load event IDs the user has chosen to ignore (rejected proposed actions)."""
+    try:
+        db = get_db()
+        doc = db.collection("whitelists").document(user_id).get()
+        if doc.exists:
+            return set(doc.to_dict().get("event_ids", []))
+    except Exception:
+        pass
+    return set()
 
 
 def detect(manifest: Manifest, state: CurrentState) -> list[Violation]:
+    whitelist = _get_whitelisted_event_ids(state.user_id)
     violations: list[Violation] = []
 
     # 1. Sleep check
@@ -24,6 +38,8 @@ def detect(manifest: Manifest, state: CurrentState) -> list[Violation]:
     # 2. Early meetings check
     no_before = manifest.life.schedule.no_meetings_before
     for ev in state.early_meetings:
+        if ev.id in whitelist:
+            continue
         violations.append(Violation(
             constraint="schedule.no_meetings_before",
             desired=f"after {no_before}",

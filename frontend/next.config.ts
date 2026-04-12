@@ -20,5 +20,20 @@ export default withPWA({
   register: true,
   workboxOptions: {
     skipWaiting: true,
+    // Never cache API or Firestore requests — always go network-only
+    runtimeCaching: [
+      {
+        urlPattern: /^https:\/\/declarelife-production\.up\.railway\.app\/.*/i,
+        handler: "NetworkOnly",
+      },
+      {
+        urlPattern: /^https:\/\/firestore\.googleapis\.com\/.*/i,
+        handler: "NetworkOnly",
+      },
+      {
+        urlPattern: /^https:\/\/.*\.firebaseio\.com\/.*/i,
+        handler: "NetworkOnly",
+      },
+    ],
   },
 })(nextConfig);
