@@ -226,13 +226,13 @@ def seed_firestore():
             "timestamp": _ts(-480),
             "agent": "monitoring",
             "action": "collect_state",
-            "description": "Collected state: 5.8h sleep avg, 1 gym session, 2 early meetings",
+            "description": "Collected state: 5.8h sleep avg, 0 gym sessions, 1 early meeting at 8:30 AM",
             "reasoning": "Gathered all data from calendar, health, and productivity APIs",
             "confidence": 1.0,
             "status": "executed",
             "tool_called": "get_current_state",
             "tool_params": {},
-            "tool_result": {"events": 7, "sleep_avg": 5.8},
+            "tool_result": {"events": 5, "sleep_avg": 5.8, "gym_sessions": 0},
         },
         {
             "userId": "demo_user",
@@ -359,7 +359,7 @@ def seed_firestore():
     print("  manifests/demo_user")
     print(f"  current_state/demo_user ({len(DEMO_CONSTRAINTS)} constraints)")
     print(f"  audit_trail: {len(audit_entries)} entries")
-    print(f"  plans/{plan_id} (pending_approval, {len(proposed_actions)} actions)")
+    print(f"  plans/{plan_id} (pending_approval, {len(proposed_actions)} actions — reschedule 8:30 AM + 3 gym blocks)")
 
 
 def seed_all():
