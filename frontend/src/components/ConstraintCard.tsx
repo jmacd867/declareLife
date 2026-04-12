@@ -33,7 +33,7 @@ interface Props {
 }
 
 export default function ConstraintCard({ card, animating }: Props) {
-  const cfg = statusConfig[card.status];
+  const cfg = statusConfig[card.status] ?? statusConfig.healthy;
 
   return (
     <div
