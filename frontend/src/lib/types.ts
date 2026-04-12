@@ -72,4 +72,6 @@ export interface IncomingInvite {
   start_time: string;
   organizer: string;
   received_at: string;
+  status: "pending" | "declined" | "accepted";
+  decline_reason?: string;
 }
