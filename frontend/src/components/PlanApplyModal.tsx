@@ -97,6 +97,17 @@ export default function PlanApplyModal({
     return () => { document.body.style.overflow = ""; };
   }, []);
 
+  // Auto-close after 1s when every action has been approved or rejected
+  useEffect(() => {
+    if (!plan || applying) return;
+    const allDecided =
+      plan.proposed_actions.length > 0 &&
+      plan.proposed_actions.every((a) => actionStates[a.id] != null);
+    if (!allDecided) return;
+    const timer = setTimeout(onClose, 1000);
+    return () => clearTimeout(timer);
+  }, [actionStates, plan, applying, onClose]);
+
   if (!plan) return null;
 
   const violationById = Object.fromEntries(plan.violations.map((v) => [v.id, v]));
