@@ -215,7 +215,7 @@ export default function Dashboard() {
   return (
     <main className="pt-8 pb-16 px-4 md:px-12 min-h-screen">
       {/* Hero section */}
-      <section className="mb-10 flex flex-col md:block">
+      <section className="mb-10 relative">
         <div className="max-w-2xl">
           <span className="text-xs font-bold uppercase tracking-widest text-primary mb-4 block">
             System Protocol: declare &#123; life &#125;
@@ -341,8 +341,8 @@ export default function Dashboard() {
           )}
         </div>
 
-        {/* Live monitoring card — floats on desktop, stacks on mobile */}
-        <div className="md:absolute md:top-0 md:right-0 mt-6 md:mt-0 glass-panel p-6 rounded-3xl shadow-ambient border border-outline-variant/15 md:w-72">
+        {/* Live monitoring card — hidden on mobile, floats on desktop */}
+        <div className="hidden md:block absolute top-0 right-0 glass-panel p-6 rounded-3xl shadow-ambient border border-outline-variant/15 w-72">
           <div className="flex items-center justify-between mb-5">
             <span className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">
               Live Monitoring
