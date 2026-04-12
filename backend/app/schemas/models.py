@@ -10,11 +10,23 @@ class SleepConfig(BaseModel):
     minimum_hours: float = 7.0
     bedtime: str = "23:00"
 
-class ScheduleConfig(BaseModel):
+class WeekdaySchedule(BaseModel):
     no_meetings_before: str = "10:00"
+    max_meetings_per_day: int = 4
+
+class WeekendSchedule(BaseModel):
+    no_meetings_before: str = "12:00"  # later default for weekends
+    max_meetings_per_day: int = 2
+    no_meetings: bool = False  # if True, decline all meetings on weekends
+
+class ScheduleConfig(BaseModel):
+    no_meetings_before: str = "10:00"  # fallback if weekday/weekend not set
     max_meetings_per_day: int = 4
     deep_work_hours: float = 2.0
     deep_work_preference: str = "morning"
+    weekday: WeekdaySchedule = WeekdaySchedule()
+    weekend: WeekendSchedule = WeekendSchedule()
+    auto_respond: bool = False  # if True, agent sends replies without human approval
 
 class FitnessConfig(BaseModel):
     gym_sessions_per_week: int = 3
@@ -139,7 +151,9 @@ class ActionDecisionRequest(BaseModel):
 class IncomingInviteRequest(BaseModel):
     user_id: str
     title: str
-    start_time: str
+    start_time: str           # HH:MM
+    end_time: str | None = None  # HH:MM — defaults to 1 hour after start_time
+    date: str | None = None   # YYYY-MM-DD — defaults to today if not provided
     organizer: str
 
 class MorningBriefingResponse(BaseModel):

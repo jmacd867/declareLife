@@ -264,6 +264,21 @@ async def _execute_tool(tool_name: str, params: dict, creds=None) -> dict:
             ))
             return result
 
+    elif tool_name == "accept_event":
+        title = params.get("title", "Meeting")
+        start_time = params.get("start_time", "10:00")
+        end_time = params.get("end_time") or f"{int(start_time.split(':')[0]) + 1:02d}:{start_time.split(':')[1]}"
+        date = params.get("date", str(__import__("datetime").date.today()))
+        if creds:
+            from app.services import google_calendar
+            return google_calendar.create_event(creds, title=title, start_time=start_time, end_time=end_time, date=date)
+        else:
+            from app.mock_apis import calendar as _cal
+            import uuid
+            event = {"id": str(uuid.uuid4()), "title": title, "start_time": start_time, "end_time": end_time, "date": date, "day_of_week": "monday", "is_own": True}
+            _cal._events.append(event)
+            return {"status": "created", "event_id": event["id"]}
+
     elif tool_name == "create_task":
         from app.mock_apis.tasks import TaskCreate
         result = tasks.create_task(TaskCreate(

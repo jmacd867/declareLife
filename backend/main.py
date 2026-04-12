@@ -110,7 +110,7 @@ async def apply_plan(plan_id: str, body: ApplyPlanRequest):
 
 @app.post("/api/apply-plan/{plan_id}/action/{action_id}")
 async def decide_action(plan_id: str, action_id: str, body: ActionDecisionRequest):
-    """Approve or reject a single action."""
+    """Approve or reject a single action. Rejected actions whitelist the event so the agent ignores it in future cycles."""
     db = get_db()
     doc = db.collection("plans").document(plan_id).get()
     if not doc.exists:
@@ -118,12 +118,51 @@ async def decide_action(plan_id: str, action_id: str, body: ActionDecisionReques
 
     data = doc.to_dict()
     actions = data.get("proposed_actions", [])
+    rejected_action = None
     for a in actions:
         if a["id"] == action_id:
             a["status"] = body.decision
+            rejected_action = a
             break
 
     db.collection("plans").document(plan_id).update({"proposed_actions": actions})
+
+    user_id = data.get("userId") or data.get("user_id", "demo_user")
+
+    if body.decision == "approve" and rejected_action:
+        tool = rejected_action.get("tool_called")
+        params = rejected_action.get("tool_params") or {}
+
+        if tool == "accept_event":
+            # User confirmed the invite — create the calendar event now
+            from app.agents.remediation import _execute_tool
+            from app.services import google_oauth
+            creds = google_oauth.get_credentials(user_id) if user_id != "demo_user" else None
+            result = await _execute_tool("accept_event", params, creds=creds)
+            db.collection("audit_trail").document().set({
+                "userId": user_id,
+                "timestamp": __import__("datetime").datetime.utcnow().isoformat(),
+                "agent": "orchestrator",
+                "action": "accepted_incoming_invite",
+                "description": f'Created calendar event: "{params.get("title")}" at {params.get("start_time")} on {params.get("date")}',
+                "reasoning": "User approved the invite — event added to calendar.",
+                "confidence": 1.0,
+                "status": "executed",
+                "tool_called": "accept_event",
+                "tool_params": params,
+                "tool_result": result,
+            })
+
+    # On reject: whitelist the event so drift detection skips it in future cycles
+    if body.decision == "reject" and rejected_action:
+        event_id = (rejected_action.get("tool_params") or {}).get("event_id")
+        if event_id:
+            from google.cloud.firestore import ArrayUnion
+            db.collection("whitelists").document(user_id).set(
+                {"event_ids": ArrayUnion([event_id])},
+                merge=True,
+            )
+
     return {"status": body.decision, "action_id": action_id}
 
 
@@ -135,13 +174,37 @@ async def handle_incoming_invite(body: IncomingInviteRequest):
     Aleks calls this during the demo to trigger an incoming invite.
     The agent automatically evaluates it against the manifest.
     """
-    from datetime import datetime
+    from datetime import datetime, date as _date
     db = get_db()
+
+    # Resolve invite date — default to today if not provided
+    if body.date:
+        try:
+            invite_date = _date.fromisoformat(body.date)
+        except ValueError:
+            invite_date = _date.today()
+    else:
+        invite_date = _date.today()
+
+    is_weekend = invite_date.weekday() >= 5  # 5=Sat, 6=Sun
+    day_label = invite_date.strftime("%A, %B %d").replace(" 0", " ")  # e.g. "Saturday, April 19"
+
+    # Resolve end_time — default to 1 hour after start
+    if body.end_time:
+        end_time = body.end_time
+    else:
+        try:
+            sh, sm = map(int, body.start_time.split(":"))
+            end_time = f"{(sh + 1) % 24:02d}:{sm:02d}"
+        except (ValueError, IndexError):
+            end_time = body.start_time
 
     invite_data = {
         "userId": body.user_id,
         "title": body.title,
         "start_time": body.start_time,
+        "end_time": end_time,
+        "date": invite_date.isoformat(),
         "organizer": body.organizer,
         "received_at": datetime.utcnow().isoformat(),
         "status": "pending",
@@ -154,7 +217,19 @@ async def handle_incoming_invite(body: IncomingInviteRequest):
     # Agent evaluates: does it violate the manifest?
     doc = db.collection("manifests").document(body.user_id).get()
     manifest_data = doc.to_dict() if doc.exists else {}
-    no_before = manifest_data.get("parsed", {}).get("life", {}).get("schedule", {}).get("no_meetings_before", "10:00")
+    schedule = manifest_data.get("parsed", {}).get("life", {}).get("schedule", {})
+
+    # Pick weekday or weekend rules
+    if is_weekend:
+        weekend_cfg = schedule.get("weekend", {})
+        # no_meetings=true means decline all weekend meetings outright
+        if weekend_cfg.get("no_meetings", False):
+            no_before = "23:59"  # effectively blocks everything
+        else:
+            no_before = weekend_cfg.get("no_meetings_before") or schedule.get("no_meetings_before", "12:00")
+    else:
+        weekday_cfg = schedule.get("weekday", {})
+        no_before = weekday_cfg.get("no_meetings_before") or schedule.get("no_meetings_before", "10:00")
 
     try:
         invite_hour = int(body.start_time.split(":")[0])
@@ -163,44 +238,219 @@ async def handle_incoming_invite(body: IncomingInviteRequest):
     except (ValueError, IndexError):
         violates = False
 
+    # Fetch user's existing calendar events to find a genuinely free slot
+    existing_slots: list[str] = []
+    try:
+        from app.agents.monitoring import collect as collect_state
+        from app.schemas.models import Manifest
+        manifest_obj = Manifest(**(manifest_data.get("parsed", {}) if manifest_data else {}))
+        state = await collect_state(body.user_id, manifest=manifest_obj)
+        existing_slots = [
+            f"{ev.title} {ev.start_time}–{ev.end_time}"
+            for ev in state.calendar_events
+        ]
+    except Exception:
+        pass  # fall back to no calendar context
+
+    from app.schemas.models import AuditEntry, Plan, ProposedAction, Violation
+    from app.services.fcm import send_push
+
+    auto_respond = schedule.get("auto_respond", False)
+
+    calendar_context = (
+        "Existing events on that day:\n" + "\n".join(f"  - {s}" for s in existing_slots)
+        if existing_slots else "No existing events found."
+    )
+
     if violates:
-        reasoning = await gemini.generate(
-            f'Write a polite one-sentence decline message for a meeting at {body.start_time}. '
-            f'Reason: life manifest requires no meetings before {no_before}. '
-            f'Suggest the earliest slot: {no_before} same day.'
+        # Ask Gemini to judge importance and draft a decline message in parallel context
+        importance_verdict = await gemini.generate(
+            f'A meeting invite has been received that violates the user\'s life manifest (no meetings before {no_before} on {"weekends" if is_weekend else "weekdays"}).\n'
+            f'Meeting title: "{body.title}"\n'
+            f'Organizer: "{body.organizer}"\n'
+            f'Date: {day_label} ({"weekend" if is_weekend else "weekday"})\n'
+            f'Start time: {body.start_time}\n\n'
+            f'Is this meeting high-importance enough that the user should personally decide? '
+            f'Examples of high-importance: job interviews, investor meetings, executive reviews, medical appointments, legal matters. '
+            f'Reply with exactly one word: YES or NO.'
         )
-        doc_ref.update({"status": "declined", "decline_reason": reasoning})
+        is_high_importance = importance_verdict.strip().upper().startswith("YES")
 
-        from app.schemas.models import AuditEntry
-        entry = AuditEntry(
-            user_id=body.user_id,
-            agent="orchestrator",
-            action="declined_incoming_invite",
-            description=f'Auto-declined "{body.title}" at {body.start_time} — violates no_meetings_before:{no_before}',
-            reasoning=reasoning,
-            confidence=0.97,
-            status="executed",
+        # Always draft the proposed decline message
+        decline_message = await gemini.generate(
+            f'Write a polite one-sentence decline message for a meeting invite titled "{body.title}" at {body.start_time} on {day_label}.\n'
+            f'Reason: life manifest requires no meetings before {no_before} on {"weekends" if is_weekend else "weekdays"}.\n'
+            f'{calendar_context}\n'
+            f'Suggest the earliest genuinely free slot after {no_before} that does not conflict with existing events. Be specific with the time.'
+        )
+
+        severity = "P1" if is_high_importance else "P2"
+        violation = Violation(
+            constraint="schedule.no_meetings_before",
+            desired=f"after {no_before} ({'weekend' if is_weekend else 'weekday'})",
+            actual=f"{body.start_time} — {body.title} on {day_label}",
+            severity=severity,
+            description=f'"{body.title}" at {body.start_time} on {day_label} from {body.organizer} violates no_meetings_before:{no_before}',
+        )
+        action = ProposedAction(
+            violation_id=violation.id,
             tool_called="decline_event",
-            tool_params={"title": body.title, "start_time": body.start_time},
-            tool_result={"declined": True, "message": reasoning},
+            description=f'Send decline: "{decline_message}"',
+            confidence=0.97 if not is_high_importance else 0.70,
+            impact="high",
+            tool_params={
+                "title": body.title,
+                "start_time": body.start_time,
+                "date": invite_date.isoformat(),
+                "organizer": body.organizer,
+                "decline_message": decline_message,
+            },
         )
-        db.collection("audit_trail").document(entry.id).set({
-            "userId": body.user_id,
-            "timestamp": entry.timestamp,
-            "agent": entry.agent,
-            "action": entry.action,
-            "description": entry.description,
-            "reasoning": entry.reasoning,
-            "confidence": entry.confidence,
-            "status": entry.status,
-            "tool_called": entry.tool_called,
-            "tool_params": entry.tool_params,
-            "tool_result": entry.tool_result,
+        plan = Plan(
+            user_id=body.user_id,
+            violations=[violation],
+            proposed_actions=[action],
+        )
+
+        if auto_respond and not is_high_importance:
+            # Only path where we skip the modal — manifest explicitly opts in AND low importance
+            doc_ref.update({"status": "declined", "decline_reason": decline_message})
+            db.collection("audit_trail").document().set({
+                "userId": body.user_id,
+                "timestamp": datetime.utcnow().isoformat(),
+                "agent": "orchestrator",
+                "action": "declined_incoming_invite",
+                "description": f'Auto-declined "{body.title}" at {body.start_time} on {day_label}',
+                "reasoning": decline_message,
+                "confidence": 0.97,
+                "status": "executed",
+                "tool_called": "decline_event",
+                "tool_params": action.tool_params,
+                "tool_result": {"declined": True, "message": decline_message},
+            })
+            send_push(
+                body.user_id,
+                title="Invite auto-declined",
+                body=f'"{body.title}" on {day_label} was declined per your manifest.',
+                data={"type": "incoming_invite_declined", "invite_id": doc_ref.id},
+            )
+            return {"status": "declined", "reason": decline_message}
+
+        # All other cases — show modal, user decides
+        db.collection("plans").document(f"{body.user_id}_current").set({
+            "id": plan.id,
+            "userId": plan.user_id,
+            "status": "pending_approval",
+            "violations": [v.model_dump() for v in plan.violations],
+            "proposed_actions": [a.model_dump() for a in plan.proposed_actions],
+            "created_at": plan.created_at,
         })
+        doc_ref.update({"status": "pending_human_decision"})
 
-        return {"status": "declined", "reason": reasoning}
+        db.collection("audit_trail").document().set({
+            "userId": body.user_id,
+            "timestamp": datetime.utcnow().isoformat(),
+            "agent": "orchestrator",
+            "action": "escalated_incoming_invite",
+            "description": f'"{body.title}" at {body.start_time} on {day_label} from {body.organizer} — {"high-importance, " if is_high_importance else ""}conflicts with manifest, awaiting your decision',
+            "reasoning": f'Invite violates no_meetings_before:{no_before}. {"Flagged as high-importance by Gemini." if is_high_importance else "Proposed decline message drafted."} Human decision required.',
+            "confidence": 0.70 if is_high_importance else 0.97,
+            "status": "pending",
+            "tool_called": "decline_event",
+            "tool_params": action.tool_params,
+            "tool_result": {},
+        })
+        push_title = "Important invite needs your decision" if is_high_importance else "Invite conflicts with your manifest"
+        push_body = f'"{body.title}" on {day_label} at {body.start_time} — tap to review and decide.'
+        send_push(body.user_id, title=push_title, body=push_body,
+                  data={"type": "incoming_invite", "invite_id": doc_ref.id})
 
-    return {"status": "accepted", "message": "Invite complies with manifest"}
+        return {"status": "pending_approval", "importance": "high" if is_high_importance else "low"}
+
+    else:
+        # Check for calendar conflicts against existing events on the same date
+        def _to_minutes(t: str) -> int:
+            h, m = map(int, t.split(":"))
+            return h * 60 + m
+
+        invite_start_min = _to_minutes(body.start_time)
+        invite_end_min = _to_minutes(end_time)
+        conflicts = []
+        _cal_events = state.calendar_events if "state" in locals() else []
+        for ev in _cal_events:
+            if getattr(ev, 'day_of_week', None) != invite_date.strftime("%A").lower():
+                continue
+            try:
+                ev_start = _to_minutes(ev.start_time)
+                ev_end = _to_minutes(ev.end_time)
+                if ev_start < invite_end_min and ev_end > invite_start_min:
+                    conflicts.append(ev)
+            except (ValueError, AttributeError):
+                pass
+
+        has_conflict = len(conflicts) > 0
+        conflict_desc = ", ".join(f'"{c.title}" ({c.start_time}–{c.end_time})' for c in conflicts) if conflicts else ""
+
+        # Invite complies with manifest — still show modal unless auto_respond is on
+        action = ProposedAction(
+            violation_id="",
+            tool_called="accept_event",
+            description=(
+                f'⚠️ Schedule conflict with {conflict_desc} — accept "{body.title}" at {body.start_time} anyway?'
+                if has_conflict else
+                f'Accept "{body.title}" at {body.start_time} on {day_label} — complies with your manifest.'
+            ),
+            confidence=0.5 if has_conflict else 1.0,
+            impact="high" if has_conflict else "low",
+            tool_params={
+                "title": body.title,
+                "start_time": body.start_time,
+                "end_time": end_time,
+                "date": invite_date.isoformat(),
+                "has_conflict": has_conflict,
+                "conflict_with": conflict_desc,
+            },
+        )
+        plan = Plan(
+            user_id=body.user_id,
+            violations=[],
+            proposed_actions=[action],
+        )
+
+        if auto_respond:
+            doc_ref.update({"status": "accepted"})
+            send_push(body.user_id, title="Invite accepted",
+                      body=f'"{body.title}" on {day_label} was auto-accepted — complies with your manifest.',
+                      data={"type": "incoming_invite_accepted", "invite_id": doc_ref.id})
+            return {"status": "accepted", "message": "Complies with manifest — auto-accepted"}
+
+        # Default: show modal so user can confirm
+        db.collection("plans").document(f"{body.user_id}_current").set({
+            "id": plan.id,
+            "userId": plan.user_id,
+            "status": "pending_approval",
+            "violations": [],
+            "proposed_actions": [a.model_dump() for a in plan.proposed_actions],
+            "created_at": plan.created_at,
+        })
+        doc_ref.update({"status": "pending_human_decision"})
+        db.collection("audit_trail").document().set({
+            "userId": body.user_id,
+            "timestamp": datetime.utcnow().isoformat(),
+            "agent": "orchestrator",
+            "action": "received_incoming_invite",
+            "description": f'"{body.title}" at {body.start_time} on {day_label} from {body.organizer} — complies with manifest, awaiting your confirmation',
+            "reasoning": "Invite meets all manifest constraints. Presenting to user for final confirmation.",
+            "confidence": 1.0,
+            "status": "pending",
+            "tool_called": "accept_event",
+            "tool_params": action.tool_params,
+            "tool_result": {},
+        })
+        send_push(body.user_id, title="New invite — looks good",
+                  body=f'"{body.title}" on {day_label} complies with your manifest. Tap to confirm.',
+                  data={"type": "incoming_invite", "invite_id": doc_ref.id})
+        return {"status": "pending_approval", "message": "Complies with manifest — awaiting your confirmation"}
 
 
 # ─── Morning Briefing (ElevenLabs) ───────────────────────────────────────────

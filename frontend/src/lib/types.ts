@@ -70,8 +70,10 @@ export interface IncomingInvite {
   id: string;
   title: string;
   start_time: string;
+  end_time?: string;
+  date?: string;
   organizer: string;
   received_at: string;
-  status: "pending" | "declined" | "accepted";
+  status: "pending" | "pending_human_decision" | "declined" | "accepted";
   decline_reason?: string;
 }

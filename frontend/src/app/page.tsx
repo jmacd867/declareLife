@@ -80,7 +80,7 @@ export default function Dashboard() {
     const unsub = onSnapshot(q, (snap) => {
       if (!snap.empty) {
         const d = snap.docs[0];
-        const plan = { id: d.id, ...d.data() } as Plan;
+        const plan = { ...d.data(), id: d.id } as Plan;
         setActivePlan(plan);
         // Auto-open the modal once per plan cycle (keyed by id + created_at so
         // a new run_cycle on the same fixed plan doc still triggers the modal).
@@ -193,6 +193,7 @@ export default function Dashboard() {
   const handleApproveAction = async (planId: string, actionId: string) => {
     await fetch(`${API}/api/apply-plan/${planId}/action/${actionId}`, {
       method: "POST",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ decision: "approve" }),
     });
   };
@@ -200,6 +201,7 @@ export default function Dashboard() {
   const handleRejectAction = async (planId: string, actionId: string) => {
     await fetch(`${API}/api/apply-plan/${planId}/action/${actionId}`, {
       method: "POST",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ decision: "reject" }),
     });
   };
@@ -559,6 +561,15 @@ export default function Dashboard() {
       {/* Incoming invite toast */}
       <IncomingInviteToast
         invite={incomingInvite}
+        planId={activePlan?.id ?? null}
+        proposedActionId={activePlan?.proposed_actions?.[0]?.id ?? null}
+        proposedMessage={
+          (activePlan?.proposed_actions?.[0]?.tool_params?.decline_message as string) ??
+          activePlan?.proposed_actions?.[0]?.description ??
+          null
+        }
+        onApprove={handleApproveAction}
+        onReject={handleRejectAction}
         onDismiss={() => setIncomingInvite(null)}
       />
     </main>
