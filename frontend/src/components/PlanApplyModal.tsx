@@ -53,7 +53,7 @@ export default function PlanApplyModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-on-surface/20 backdrop-blur-sm px-5">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-on-surface/20 backdrop-blur-sm px-4 pb-[4.5rem] pt-4 md:p-5 md:pb-5">
       <div className="bg-surface-container-lowest rounded-3xl w-full max-w-2xl max-h-[85vh] flex flex-col shadow-ambient border border-outline-variant/20 animate-slide-up">
         {/* Header */}
         <div className="flex items-start justify-between px-5 md:px-8 py-5 md:py-6 border-b border-surface-container">

@@ -5,6 +5,8 @@ All functions take a `google.oauth2.credentials.Credentials` object
 (obtained via google_oauth.get_credentials(user_id)).
 """
 from datetime import datetime, timedelta, timezone
+import httplib2
+import google_auth_httplib2
 from googleapiclient.discovery import build
 from google.oauth2.credentials import Credentials
 
@@ -12,28 +14,44 @@ from app.schemas.models import CalendarEvent
 
 DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
 
+_TIMEOUT = 15  # seconds for all Google Calendar API calls
+
 
 def _service(creds: Credentials):
-    return build("calendar", "v3", credentials=creds, cache_discovery=False)
+    """Build Calendar service using AuthorizedHttp with a hard timeout.
 
-
-def get_events(creds: Credentials) -> list[CalendarEvent]:
+    This prevents the googleapiclient auto-refresh from hanging indefinitely
+    when oauth2.googleapis.com is unreachable (the default httplib2 has no timeout).
     """
-    Fetch this week's events from the primary calendar.
-    Maps Google Calendar events to CalendarEvent schema.
+    authorized_http = google_auth_httplib2.AuthorizedHttp(
+        creds,
+        http=httplib2.Http(timeout=_TIMEOUT),
+    )
+    return build("calendar", "v3", http=authorized_http, cache_discovery=False)
+
+
+def get_events(
+    creds: Credentials,
+    time_min: datetime | None = None,
+    time_max: datetime | None = None,
+) -> list[CalendarEvent]:
+    """
+    Fetch events from the primary calendar for the given time window.
+    Defaults to the next 7 days from now if no range is supplied.
     """
     service = _service(creds)
 
-    # Fetch events for the next 7 days from now
-    now = datetime.now(timezone.utc)
-    week_end = now + timedelta(days=7)
+    if time_min is None:
+        time_min = datetime.now(timezone.utc)
+    if time_max is None:
+        time_max = time_min + timedelta(days=7)
 
-    print(f"[google_calendar] Fetching events from {now.isoformat()} to {week_end.isoformat()}")
+    print(f"[google_calendar] Fetching events from {time_min.isoformat()} to {time_max.isoformat()}")
 
     result = service.events().list(
         calendarId="primary",
-        timeMin=now.isoformat(),
-        timeMax=week_end.isoformat(),
+        timeMin=time_min.isoformat(),
+        timeMax=time_max.isoformat(),
         singleEvents=True,
         orderBy="startTime",
         maxResults=50,

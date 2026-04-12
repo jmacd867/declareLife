@@ -38,6 +38,12 @@ app.include_router(calendar.router)
 app.include_router(health.router)
 app.include_router(tasks.router)
 
+# Auto-seed in-memory mock data on startup so demo_user always has events
+from app.seed_demo_data import DEMO_EVENTS, DEMO_SLEEP, DEMO_ACTIVITY
+from app.mock_apis import health as _health_api
+calendar.seed_events(DEMO_EVENTS)
+_health_api.seed_health(DEMO_SLEEP, DEMO_ACTIVITY)
+
 
 # ─── Health ──────────────────────────────────────────────────────────────────
 
@@ -275,6 +281,61 @@ async def notify_morning_briefing(user_id: str = "demo_user"):
         data={"type": "morning_briefing"},
     )
     return {"status": "sent" if sent else "no_token", "user_id": user_id}
+
+
+# ─── Calendar Events ─────────────────────────────────────────────────────────
+
+@app.get("/api/calendar-events")
+async def get_calendar_events(user_id: str = "demo_user", week_start: str | None = None):
+    """
+    Return calendar events for the given user and week.
+    week_start: ISO date string YYYY-MM-DD for the Monday of the desired week.
+                Defaults to the Monday of the current week.
+    """
+    from datetime import datetime, timedelta, timezone
+
+    # Resolve the Monday of the requested week
+    if week_start:
+        try:
+            monday = datetime.fromisoformat(week_start).replace(
+                hour=0, minute=0, second=0, microsecond=0, tzinfo=timezone.utc
+            )
+        except ValueError:
+            raise HTTPException(status_code=400, detail="week_start must be YYYY-MM-DD")
+    else:
+        today = datetime.now(timezone.utc)
+        monday = (today - timedelta(days=today.weekday())).replace(
+            hour=0, minute=0, second=0, microsecond=0
+        )
+    sunday_end = monday + timedelta(days=7)
+
+    if user_id == "demo_user":
+        # Mock events have day_of_week but no dates — assign actual dates for this week
+        raw = calendar.get_all_events()
+        day_map = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+        enriched = []
+        for ev in raw:
+            try:
+                day_idx = day_map.index(ev["day_of_week"])
+            except ValueError:
+                day_idx = 0
+            event_date = (monday + timedelta(days=day_idx)).date().isoformat()
+            enriched.append({**ev, "date": event_date})
+        return {"events": enriched, "source": "mock", "week_start": monday.date().isoformat()}
+    else:
+        from app.services import google_oauth, google_calendar
+        creds = google_oauth.get_credentials(user_id)
+        if creds is None:
+            raise HTTPException(status_code=401, detail="No Google credentials. Authorize first.")
+        try:
+            events = google_calendar.get_events(creds, time_min=monday, time_max=sunday_end)
+            return {
+                "events": [e.model_dump() for e in events],
+                "source": "google",
+                "week_start": monday.date().isoformat(),
+            }
+        except Exception as e:
+            raise HTTPException(status_code=502, detail=f"Google Calendar error: {e}")
 
 
 # ─── Google OAuth ─────────────────────────────────────────────────────────────

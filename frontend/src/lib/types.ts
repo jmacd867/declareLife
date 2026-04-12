@@ -57,6 +57,15 @@ export interface ConstraintCard {
   unit?: string;
 }
 
+export interface CalendarEvent {
+  id: string;
+  title: string;
+  start_time: string;  // "HH:MM"
+  end_time: string;    // "HH:MM"
+  day_of_week: string; // "monday" .. "sunday"
+  is_own: boolean;
+}
+
 export interface IncomingInvite {
   id: string;
   title: string;

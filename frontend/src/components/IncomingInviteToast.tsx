@@ -28,7 +28,7 @@ export default function IncomingInviteToast({ invite, onDismiss }: Props) {
   if (!invite) return null;
 
   return (
-    <div className="fixed top-6 right-6 z-50 w-96 animate-slide-up">
+    <div className="fixed top-4 left-4 right-4 md:top-6 md:right-6 md:left-auto md:w-96 z-[60] animate-slide-up">
       <div className="glass-panel rounded-3xl p-6 border border-outline-variant/20 shadow-ambient">
         {/* Header */}
         <div className="flex items-start justify-between mb-3">

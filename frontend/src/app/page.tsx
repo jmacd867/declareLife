@@ -10,7 +10,8 @@ import PlanApplyModal from "@/components/PlanApplyModal";
 import IncomingInviteToast from "@/components/IncomingInviteToast";
 import type { ConstraintCard as ConstraintCardType, AuditEntry, Plan, IncomingInvite } from "@/lib/types";
 
-const API = process.env.NEXT_PUBLIC_API_URL;
+const _rawAPI = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+const API = _rawAPI.startsWith("http") ? _rawAPI : `https://${_rawAPI}`;
 
 type UserId = "demo_user" | "user_1";
 
@@ -23,7 +24,18 @@ const SEED_CONSTRAINTS: ConstraintCardType[] = [
 ];
 
 export default function Dashboard() {
-  const [userId, setUserId] = useState<UserId>("demo_user");
+  const [userId, setUserId] = useState<UserId>(() => {
+    if (typeof window !== "undefined") {
+      const saved = sessionStorage.getItem("userId") as UserId | null;
+      if (saved === "demo_user" || saved === "user_1") return saved;
+    }
+    return "demo_user";
+  });
+
+  const switchUser = (id: UserId) => {
+    sessionStorage.setItem("userId", id);
+    setUserId(id);
+  };
   const [constraints, setConstraints] = useState<ConstraintCardType[]>(SEED_CONSTRAINTS);
   const [auditEntries, setAuditEntries] = useState<AuditEntry[]>([]);
   const [activePlan, setActivePlan] = useState<Plan | null>(null);
@@ -33,6 +45,7 @@ export default function Dashboard() {
   const [animatingCards, setAnimatingCards] = useState<Set<string>>(new Set());
   const [googleConnected, setGoogleConnected] = useState<boolean | null>(null);
   const [briefingState, setBriefingState] = useState<"idle" | "loading" | "playing">("idle");
+  const [modalOpen, setModalOpen] = useState(false);
 
   // Subscribe to audit trail — re-runs when userId changes
   useEffect(() => {
@@ -61,9 +74,17 @@ export default function Dashboard() {
     const unsub = onSnapshot(q, (snap) => {
       if (!snap.empty) {
         const d = snap.docs[0];
-        setActivePlan({ id: d.id, ...d.data() } as Plan);
+        const plan = { id: d.id, ...d.data() } as Plan;
+        setActivePlan(plan);
+        // Auto-open the modal only the very first time we ever see this plan
+        const seenKey = `seen_plan_${plan.id}`;
+        if (!localStorage.getItem(seenKey)) {
+          localStorage.setItem(seenKey, "1");
+          setModalOpen(true);
+        }
       } else {
         setActivePlan(null);
+        setModalOpen(false);
       }
     });
     return unsub;
@@ -237,12 +258,12 @@ export default function Dashboard() {
               : `${healthyCount} of ${constraints.length} SLOs met. ${deviations.length} constraint${deviations.length !== 1 ? "s require" : " requires"} attention.`}
           </p>
 
-          {/* Action buttons + user toggle */}
+          {/* Action buttons */}
           <div className="flex items-center gap-3 flex-wrap">
             <button
               onClick={runAgentCycle}
               disabled={isRunning}
-              className="flex items-center gap-2 bg-gradient-to-b from-primary to-primary-container text-on-primary text-sm font-semibold px-6 py-3 rounded-xl shadow-primary-glow hover:shadow-none transition-all disabled:opacity-60"
+              className="flex items-center gap-2 bg-gradient-to-b from-primary to-primary-container text-on-primary text-sm font-semibold px-5 py-3 rounded-xl shadow-primary-glow hover:shadow-none transition-all disabled:opacity-60"
             >
               {isRunning ? (
                 <>
@@ -288,10 +309,21 @@ export default function Dashboard() {
               )}
             </button>
 
-            {/* User toggle: demo ↔ live */}
+            {/* Review Plan button — shown when a plan exists but modal is closed */}
+            {activePlan && !modalOpen && (
+              <button
+                onClick={() => setModalOpen(true)}
+                className="flex items-center gap-2 text-sm font-medium text-status-warning bg-surface-container-high hover:bg-surface-container-highest px-5 py-3 rounded-xl transition-all"
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-status-warning status-pulse shrink-0" />
+                Review Plan ({activePlan.proposed_actions?.length ?? 0})
+              </button>
+            )}
+
+            {/* Demo / Live toggle */}
             <div className="flex items-center gap-1 bg-surface-container rounded-xl p-1 border border-outline-variant/20">
               <button
-                onClick={() => setUserId("demo_user")}
+                onClick={() => switchUser("demo_user")}
                 className={cn(
                   "text-xs font-semibold px-3 py-1.5 rounded-lg transition-all",
                   userId === "demo_user"
@@ -302,7 +334,7 @@ export default function Dashboard() {
                 Demo
               </button>
               <button
-                onClick={() => setUserId("user_1")}
+                onClick={() => switchUser("user_1")}
                 className={cn(
                   "text-xs font-semibold px-3 py-1.5 rounded-lg transition-all",
                   userId === "user_1"
@@ -313,32 +345,33 @@ export default function Dashboard() {
                 Live
               </button>
             </div>
+
+            {/* Google Calendar status (user_1 only) */}
+            {userId === "user_1" && (
+              <div className="flex items-center">
+                {googleConnected === null ? (
+                  <span className="text-xs text-on-surface-variant">Checking...</span>
+                ) : googleConnected ? (
+                  <span className="flex items-center gap-1 text-xs font-semibold text-status-healthy">
+                    <span className="w-1.5 h-1.5 rounded-full bg-status-healthy" />
+                    Connected
+                  </span>
+                ) : (
+                  <a
+                    href={`${API}/api/auth/google/start?user_id=user_1`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-1 text-xs font-semibold text-status-warning hover:text-status-warning-text transition-colors"
+                  >
+                    <span className="w-1.5 h-1.5 rounded-full bg-status-warning status-pulse" />
+                    Authorize
+                    <span className="material-symbols-outlined" style={{ fontSize: "11px" }}>open_in_new</span>
+                  </a>
+                )}
+              </div>
+            )}
           </div>
 
-          {/* Google Calendar auth status (user_1 only) */}
-          {userId === "user_1" && (
-            <div className="mt-3 flex items-center gap-2">
-              {googleConnected === null ? (
-                <span className="text-xs text-on-surface-variant">Checking calendar connection...</span>
-              ) : googleConnected ? (
-                <span className="flex items-center gap-1.5 text-xs font-semibold text-status-healthy">
-                  <span className="w-1.5 h-1.5 rounded-full bg-status-healthy" />
-                  Google Calendar connected
-                </span>
-              ) : (
-                <a
-                  href={`${API}/api/auth/google/start?user_id=user_1`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-1.5 text-xs font-semibold text-status-warning hover:text-status-warning-text transition-colors"
-                >
-                  <span className="w-1.5 h-1.5 rounded-full bg-status-warning status-pulse" />
-                  Not connected — click to authorize Google Calendar
-                  <span className="material-symbols-outlined" style={{ fontSize: "12px" }}>open_in_new</span>
-                </a>
-              )}
-            </div>
-          )}
         </div>
 
         {/* Live monitoring card — hidden on mobile, floats on desktop */}
@@ -506,10 +539,10 @@ export default function Dashboard() {
       )}
 
       {/* Plan/Apply modal */}
-      {activePlan && (
+      {activePlan && modalOpen && (
         <PlanApplyModal
           plan={activePlan}
-          onClose={() => setActivePlan(null)}
+          onClose={() => setModalOpen(false)}
           onApplyAll={handleApplyAll}
           onApproveAction={handleApproveAction}
           onRejectAction={handleRejectAction}

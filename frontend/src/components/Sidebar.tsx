@@ -2,19 +2,28 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { signOut } from "firebase/auth";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/lib/ThemeContext";
+import { useAuth } from "@/lib/AuthContext";
+import { auth } from "@/lib/firebase";
 
 const navLinks = [
   { href: "/", icon: "dashboard", label: "Dashboard" },
+  { href: "/schedule", icon: "calendar_month", label: "Schedule" },
   { href: "/manifest", icon: "auto_awesome", label: "Manifest" },
   { href: "/audit", icon: "gavel", label: "Audit Trail" },
   { href: "/settings", icon: "settings", label: "Settings" },
 ];
 
+const HIDDEN_PATHS = ["/login"];
+
 export default function Sidebar() {
   const pathname = usePathname();
   const { theme, toggleTheme } = useTheme();
+  const { user } = useAuth();
+
+  if (HIDDEN_PATHS.includes(pathname)) return null;
 
   return (
     <>
@@ -89,17 +98,39 @@ export default function Sidebar() {
           </button>
         </div>
 
-        {/* Session info */}
+        {/* Session info + sign out */}
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-full bg-primary-fixed flex items-center justify-center shrink-0">
-            <span className="material-symbols-outlined text-on-primary-fixed" style={{ fontSize: "16px" }}>
-              person
+          {user?.photoURL ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={user.photoURL}
+              alt={user.displayName ?? "User"}
+              className="w-8 h-8 rounded-full shrink-0 object-cover"
+            />
+          ) : (
+            <div className="w-8 h-8 rounded-full bg-primary-fixed flex items-center justify-center shrink-0">
+              <span className="material-symbols-outlined text-on-primary-fixed" style={{ fontSize: "16px" }}>
+                person
+              </span>
+            </div>
+          )}
+          <div className="overflow-hidden flex-1 min-w-0">
+            <p className="text-xs font-semibold text-on-surface truncate">
+              {user?.displayName ?? "Demo Session"}
+            </p>
+            <p className="text-[10px] text-on-surface-variant truncate">
+              {user?.email ?? "demo@declarelife.io"}
+            </p>
+          </div>
+          <button
+            onClick={() => signOut(auth)}
+            title="Sign out"
+            className="text-on-surface-variant hover:text-on-surface transition-colors shrink-0"
+          >
+            <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>
+              logout
             </span>
-          </div>
-          <div className="overflow-hidden">
-            <p className="text-xs font-semibold text-on-surface truncate">Demo Session</p>
-            <p className="text-[10px] text-on-surface-variant truncate">demo@declarelife.io</p>
-          </div>
+          </button>
         </div>
       </div>
     </aside>

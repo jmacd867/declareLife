@@ -1,9 +1,11 @@
 "use client";
 
 import { useState, useCallback, useEffect } from "react";
-import CodeMirror from "@uiw/react-codemirror";
+import dynamic from "next/dynamic";
 import { yaml } from "@codemirror/lang-yaml";
 import { oneDark } from "@codemirror/theme-one-dark";
+
+const CodeMirror = dynamic(() => import("@uiw/react-codemirror"), { ssr: false });
 import { parse } from "yaml";
 import { toast } from "sonner";
 import { useTheme } from "@/lib/ThemeContext";

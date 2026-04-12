@@ -72,8 +72,10 @@ def store_tokens(user_id: str, creds: Credentials):
 def get_credentials(user_id: str) -> Credentials | None:
     """
     Load credentials from Firestore. Refresh if expired.
-    Returns None if no tokens stored for this user.
+    Returns None if no tokens stored for this user or if refresh fails.
     """
+    import functools
+    import requests as _requests
     db = get_db()
     doc = db.collection("users").document(user_id).collection("google_tokens").document("primary").get()
     if not doc.exists:
@@ -93,16 +95,24 @@ def get_credentials(user_id: str) -> Credentials | None:
     )
 
     if creds.expired and creds.refresh_token:
-        creds.refresh(Request())
-        store_tokens(user_id, creds)
+        try:
+            session = _requests.Session()
+            # google-auth 2.x: timeout goes on the session, not Request.__init__
+            session.request = functools.partial(session.request, timeout=10)
+            creds.refresh(Request(session=session))
+            store_tokens(user_id, creds)
+        except Exception as e:
+            print(f"[google_oauth] Token refresh failed for {user_id}: {type(e).__name__}: {e}")
+            return None
 
     return creds
 
 
 def has_valid_tokens(user_id: str) -> bool:
-    """Check if user has stored (and refreshable) tokens."""
+    """Check if user has stored tokens in Firestore (fast check, no refresh attempt)."""
     try:
-        creds = get_credentials(user_id)
-        return creds is not None
+        db = get_db()
+        doc = db.collection("users").document(user_id).collection("google_tokens").document("primary").get()
+        return doc.exists
     except Exception:
         return False

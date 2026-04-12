@@ -32,7 +32,11 @@ async def run_cycle(user_id: str, manifest_yaml: str | None = None) -> AsyncGene
 
     # 1. MONITOR
     yield _sse("tool_call", {"agent": "monitoring", "action": "collect_state", "status": "running"})
-    state = await monitoring.collect(user_id, manifest=manifest)
+    try:
+        state = await monitoring.collect(user_id, manifest=manifest)
+    except Exception as e:
+        yield _sse("error", {"message": f"Failed to collect state: {e}"})
+        return
 
     entry = AuditEntry(
         user_id=user_id,
