@@ -6,7 +6,14 @@ import { signOut } from "firebase/auth";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/lib/ThemeContext";
 import { useAuth } from "@/lib/AuthContext";
+<<<<<<< HEAD
 import { auth } from "@/lib/firebase";
+=======
+import { signOut } from "firebase/auth";
+import { auth } from "@/lib/firebase";
+
+const HIDDEN_PATHS = ["/login"];
+>>>>>>> 5ef177be3b90c76d6823fe1754fed1bc1082fd1d
 
 const navLinks = [
   { href: "/", icon: "dashboard", label: "Dashboard" },
