@@ -1,6 +1,7 @@
 import os
 from dotenv import load_dotenv
-load_dotenv()
+load_dotenv(".env.local")  # primary secrets file
+load_dotenv()              # fallback to .env if present
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
