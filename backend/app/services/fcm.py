@@ -36,7 +36,7 @@ def send_push(user_id: str, title: str, body: str, data: dict[str, str] | None =
                 icon="/icons/icon-192.png",
                 badge="/icons/icon-192.png",
             ),
-            fcm_options=messaging.WebpushFCMOptions(link="/"),
+            fcm_options=messaging.WebpushFCMOptions(link="https://declarelife-production.up.railway.app/"),
         ),
     )
 
