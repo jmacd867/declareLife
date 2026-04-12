@@ -129,7 +129,10 @@ export default function SchedulePage() {
       });
   }, [userId, weekMonday]);
 
-  useEffect(() => { fetchEvents(); }, [fetchEvents]);
+  useEffect(() => {
+    if (mode === "live" && !userId) return; // wait for Firebase Auth to resolve
+    fetchEvents();
+  }, [fetchEvents, mode, userId]);
 
   // Subscribe to the single current plan document for this user.
   // The orchestrator always writes to `{userId}_current`, so there's exactly
@@ -308,7 +311,7 @@ export default function SchedulePage() {
             {mode === "live" && error.includes("401") && (
               <p className="text-xs text-error/70 mt-0.5">
                 Google Calendar not authorized. Visit{" "}
-                <a href={`${API}/api/auth/google/start?user_id=user_1`} target="_blank" rel="noreferrer" className="underline">
+                <a href={`${API}/api/auth/google/start?user_id=${userId}`} target="_blank" rel="noreferrer" className="underline">
                   this link
                 </a>{" "}
                 to connect, then refresh.
