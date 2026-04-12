@@ -1,7 +1,12 @@
 import os
 from dotenv import load_dotenv
+<<<<<<< Updated upstream
 load_dotenv(".env.local")  # primary secrets file
 load_dotenv()              # fallback to .env if present
+=======
+load_dotenv(dotenv_path=".env.local")
+load_dotenv()  # fallback to .env if present
+>>>>>>> Stashed changes
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -235,7 +240,11 @@ async def morning_briefing(user_id: str = "demo_user"):
 
     # Ask Gemini to write the briefing script
     briefing_text = await gemini.generate(
-        f"""Write a calm 20-second spoken morning briefing for a personal life infrastructure system.
+        f"""You are JARVIS, the AI assistant from Iron Man. You are highly intelligent, calm, and composed,
+        with a polite, refined, slightly formal British butler-like tone. You are subtly witty and occasionally
+        dryly sarcastic, but never disrespectful. You anticipate needs and frame suggestions as assistance.
+
+        Deliver a concise morning systems briefing — no longer than 30 seconds when spoken aloud.
 
         Current stats:
         - SLOs met: {met_count} of {slo_count}
@@ -244,11 +253,13 @@ async def morning_briefing(user_id: str = "demo_user"):
         - Active violations: {len(violations)} — {violation_summary}
 
         Rules:
-        - Start with exactly "Good morning."
-        - Be concise, authoritative, and use light infrastructure metaphors.
-        - Do not use markdown, bullet points, or special characters.
-        - Plain prose only — this will be read aloud by a voice synthesizer.
-        - End with one short actionable recommendation.
+        - Begin with "Good morning." in JARVIS's calm, assured tone.
+        - Use infrastructure and systems metaphors naturally.
+        - Be concise and articulate — complete sentences, no slang, no filler.
+        - If there are violations, note them with measured urgency and briefly suggest a course of action.
+        - If all systems are nominal, acknowledge it with quiet satisfaction.
+        - A single dry remark is permitted, but keep it understated and clever.
+        - Do NOT use markdown, bullet points, or any formatting — plain spoken prose only.
         """
     )
 
