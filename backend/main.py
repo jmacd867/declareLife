@@ -160,9 +160,8 @@ async def decide_action(plan_id: str, action_id: str, body: ActionDecisionReques
                 "tool_params": params,
                 "tool_result": result,
             })
-            # Close out the plan so the modal doesn't reappear
-            plan_doc_id = f"{user_id}_current"
-            db.collection("plans").document(plan_doc_id).update({"status": "applied"})
+            # Close out the invite plan so the toast doesn't reappear
+            db.collection("plans").document(plan_id).update({"status": "applied"})
         elif tool == "accept_event":
             # Non-invite accept_event (regular cycle)
             from app.agents.remediation import _execute_tool
@@ -213,8 +212,7 @@ async def decide_action(plan_id: str, action_id: str, body: ActionDecisionReques
                 "tool_params": params,
                 "tool_result": result,
             })
-            plan_doc_id = f"{user_id}_current"
-            db.collection("plans").document(plan_doc_id).update({"status": "applied"})
+            db.collection("plans").document(plan_id).update({"status": "applied"})
         elif event_id:
             # Regular calendar event from agent cycle — whitelist so drift skips it
             from google.cloud.firestore import ArrayUnion
@@ -397,14 +395,17 @@ async def handle_incoming_invite(body: IncomingInviteRequest):
             )
             return {"status": "declined", "reason": decline_message}
 
-        # All other cases — show modal, user decides
-        db.collection("plans").document(f"{body.user_id}_current").set({
+        # All other cases — show toast, user decides via IncomingInviteToast (not the modal)
+        # Use a separate doc ID so this does NOT trigger the PlanApplyModal on the dashboard
+        invite_plan_doc_id = f"{body.user_id}_invite_{doc_ref.id}"
+        db.collection("plans").document(invite_plan_doc_id).set({
             "id": plan.id,
             "userId": plan.user_id,
             "status": "pending_approval",
             "violations": [v.model_dump() for v in plan.violations],
             "proposed_actions": [a.model_dump() for a in plan.proposed_actions],
             "created_at": plan.created_at,
+            "invite_id": doc_ref.id,
         })
         doc_ref.update({"status": "pending_human_decision"})
 

@@ -45,6 +45,7 @@ export default function Dashboard() {
   const [constraints, setConstraints] = useState<ConstraintCardType[]>(SEED_CONSTRAINTS);
   const [auditEntries, setAuditEntries] = useState<AuditEntry[]>([]);
   const [activePlan, setActivePlan] = useState<Plan | null>(null);
+  const [activeInvitePlan, setActiveInvitePlan] = useState<Plan | null>(null);
   const [incomingInvite, setIncomingInvite] = useState<IncomingInvite | null>(null);
   const [isRunning, setIsRunning] = useState(false);
   const [isStreaming, setIsStreaming] = useState(false);
@@ -69,22 +70,12 @@ export default function Dashboard() {
     return unsub;
   }, [userId]);
 
-  // Subscribe to pending plans — re-runs when userId changes
+  // Subscribe to regular agent cycle plan (_current doc) — never invite plans
   useEffect(() => {
-    const q = query(
-      collection(db, "plans"),
-      where("userId", "==", userId),
-      where("status", "==", "pending_approval"),
-      orderBy("created_at", "desc"),
-      limit(1)
-    );
-    const unsub = onSnapshot(q, (snap) => {
-      if (!snap.empty) {
-        const d = snap.docs[0];
-        const plan = { ...d.data(), id: d.id } as Plan;
+    const unsub = onSnapshot(doc(db, "plans", `${userId}_current`), (snap) => {
+      if (snap.exists() && snap.data()?.status === "pending_approval") {
+        const plan = { ...snap.data(), id: snap.id } as Plan;
         setActivePlan(plan);
-        // Auto-open the modal once per plan cycle (keyed by id + created_at so
-        // a new run_cycle on the same fixed plan doc still triggers the modal).
         const seenKey = `seen_plan_${plan.id}_${plan.created_at}`;
         if (!localStorage.getItem(seenKey)) {
           localStorage.setItem(seenKey, "1");
@@ -97,6 +88,23 @@ export default function Dashboard() {
     });
     return unsub;
   }, [userId]);
+
+  // Subscribe to invite plan — derived from the incomingInvite doc id
+  useEffect(() => {
+    if (!incomingInvite?.id) {
+      setActiveInvitePlan(null);
+      return;
+    }
+    const invitePlanId = `${userId}_invite_${incomingInvite.id}`;
+    const unsub = onSnapshot(doc(db, "plans", invitePlanId), (snap) => {
+      if (snap.exists() && snap.data()?.status === "pending_approval") {
+        setActiveInvitePlan({ ...snap.data(), id: snap.id } as Plan);
+      } else {
+        setActiveInvitePlan(null);
+      }
+    });
+    return unsub;
+  }, [userId, incomingInvite?.id]);
 
   // Subscribe to incoming invites — re-runs when userId changes
   useEffect(() => {
@@ -577,11 +585,11 @@ export default function Dashboard() {
       {/* Incoming invite toast */}
       <IncomingInviteToast
         invite={incomingInvite}
-        planId={activePlan?.id ?? null}
-        proposedActionId={activePlan?.proposed_actions?.[0]?.id ?? null}
+        planId={activeInvitePlan?.id ?? null}
+        proposedActionId={activeInvitePlan?.proposed_actions?.[0]?.id ?? null}
         proposedMessage={
-          (activePlan?.proposed_actions?.[0]?.tool_params?.decline_message as string) ??
-          activePlan?.proposed_actions?.[0]?.description ??
+          (activeInvitePlan?.proposed_actions?.[0]?.tool_params?.decline_message as string) ??
+          activeInvitePlan?.proposed_actions?.[0]?.description ??
           null
         }
         onApprove={handleApproveAction}
