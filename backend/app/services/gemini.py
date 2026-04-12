@@ -7,7 +7,11 @@ _client = None
 def get_client() -> genai.Client:
     global _client
     if _client is None:
-        _client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
+        _client = genai.Client(
+            vertexai=True,
+            project=os.getenv("GOOGLE_CLOUD_PROJECT", "declare-life"),
+            location=os.getenv("GOOGLE_CLOUD_LOCATION", "us-central1"),
+        )
     return _client
 
 FLASH_MODEL = "gemini-2.5-flash"
