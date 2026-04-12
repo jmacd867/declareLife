@@ -153,10 +153,21 @@ async def decide_action(plan_id: str, action_id: str, body: ActionDecisionReques
                 "tool_result": result,
             })
 
-    # On reject: whitelist the event so drift detection skips it in future cycles
+    # On reject: handle based on action type
     if body.decision == "reject" and rejected_action:
-        event_id = (rejected_action.get("tool_params") or {}).get("event_id")
-        if event_id:
+        tool = rejected_action.get("tool_called")
+        params = rejected_action.get("tool_params") or {}
+        event_id = params.get("event_id")
+
+        if tool == "decline_event" and params.get("organizer"):
+            # This is an incoming invite rejection — user wants to keep it; mark invite as accepted
+            if event_id:
+                try:
+                    db.collection("incoming_invites").document(event_id).update({"status": "accepted"})
+                except Exception:
+                    pass
+        elif event_id:
+            # Regular calendar event from agent cycle — whitelist so drift skips it
             from google.cloud.firestore import ArrayUnion
             db.collection("whitelists").document(user_id).set(
                 {"event_ids": ArrayUnion([event_id])},
@@ -299,6 +310,7 @@ async def handle_incoming_invite(body: IncomingInviteRequest):
             confidence=0.97 if not is_high_importance else 0.70,
             impact="high",
             tool_params={
+                "event_id": doc_ref.id,
                 "title": body.title,
                 "start_time": body.start_time,
                 "date": invite_date.isoformat(),
@@ -330,8 +342,8 @@ async def handle_incoming_invite(body: IncomingInviteRequest):
             })
             send_push(
                 body.user_id,
-                title="Invite auto-declined",
-                body=f'"{body.title}" on {day_label} was declined per your manifest.',
+                title="Critical SLO Violation",
+                body=f'"{body.title}" on {day_label} violates your manifest — auto-declined.',
                 data={"type": "incoming_invite_declined", "invite_id": doc_ref.id},
             )
             return {"status": "declined", "reason": decline_message}
@@ -360,8 +372,8 @@ async def handle_incoming_invite(body: IncomingInviteRequest):
             "tool_params": action.tool_params,
             "tool_result": {},
         })
-        push_title = "Important invite needs your decision" if is_high_importance else "Invite conflicts with your manifest"
-        push_body = f'"{body.title}" on {day_label} at {body.start_time} — tap to review and decide.'
+        push_title = "Critical SLO Violation"
+        push_body = f'"{body.title}" on {day_label} at {body.start_time} violates your manifest — tap to decide.'
         send_push(body.user_id, title=push_title, body=push_body,
                   data={"type": "incoming_invite", "invite_id": doc_ref.id})
 

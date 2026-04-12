@@ -148,7 +148,7 @@ DEMO_CONSTRAINTS = [
         "label": "Max Meetings / Day",
         "desired": "≤ 4",
         "actual": "2 today",
-        "status": "ok",
+        "status": "healthy",
     },
 ]
 
