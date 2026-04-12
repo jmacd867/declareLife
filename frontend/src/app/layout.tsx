@@ -25,7 +25,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <meta name="apple-mobile-web-app-title" content="declareLife" />
         <link rel="apple-touch-icon" href="/icons/icon-192.png" />
       </head>
-      <body className="min-h-screen bg-background antialiased overflow-x-hidden">
+      <body className="min-h-screen bg-background antialiased">
         <ThemeProvider>
           <Sidebar />
           <div className="md:ml-64 min-h-screen pb-20 md:pb-0">
