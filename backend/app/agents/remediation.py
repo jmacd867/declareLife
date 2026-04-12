@@ -3,10 +3,41 @@ RemediationAgent — given violations, generates a Plan using Gemini tool-callin
 Does NOT execute actions — that happens in apply().
 """
 import json
+import re
+from datetime import date, timedelta
 from app.schemas.models import Violation, Plan, ProposedAction, AuditEntry
 from app.services import gemini
 from app.services.firebase import get_db
 from app.mock_apis import calendar, tasks
+
+_DAY_NAMES = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+
+
+def _resolve_date(raw: str) -> str:
+    """
+    Normalize a date value from Gemini (which may send "Monday", "next tuesday",
+    "2026-04-14", etc.) to a YYYY-MM-DD string for the Google Calendar API.
+    Falls back to tomorrow if the value can't be parsed.
+    """
+    if not raw:
+        return str(date.today() + timedelta(days=1))
+
+    # Already a YYYY-MM-DD string
+    if re.match(r"^\d{4}-\d{2}-\d{2}$", raw.strip()):
+        return raw.strip()
+
+    # Day name like "Monday", "tuesday", "next Wednesday"
+    lower = raw.lower().strip()
+    for i, day in enumerate(_DAY_NAMES):
+        if day in lower:
+            today = date.today()
+            days_ahead = (i - today.weekday()) % 7
+            if days_ahead == 0:
+                days_ahead = 7  # always pick the *next* occurrence, not today
+            return str(today + timedelta(days=days_ahead))
+
+    # Fallback: tomorrow
+    return str(date.today() + timedelta(days=1))
 
 
 # ─── Tool definitions for Gemini ─────────────────────────────────────────────
@@ -124,8 +155,14 @@ async def apply(plan_obj: Plan, user_id: str) -> list[AuditEntry]:
     db = get_db()
     audit_entries: list[AuditEntry] = []
 
+    # Resolve Google credentials once for real users
+    real_creds = None
+    if user_id != "demo_user":
+        from app.services import google_oauth
+        real_creds = google_oauth.get_credentials(user_id)
+
     for action in plan_obj.proposed_actions:
-        result = await _execute_tool(action.tool_called, action.tool_params)
+        result = await _execute_tool(action.tool_called, action.tool_params, creds=real_creds)
 
         # Generate Gemini reasoning for this specific action
         reasoning = await gemini.generate(
@@ -164,33 +201,72 @@ async def apply(plan_obj: Plan, user_id: str) -> list[AuditEntry]:
     return audit_entries
 
 
-async def _execute_tool(tool_name: str, params: dict) -> dict:
-    """Execute a single tool action against mock APIs."""
+async def _execute_tool(tool_name: str, params: dict, creds=None) -> dict:
+    """
+    Execute a single tool action.
+    creds=None → mock APIs (demo_user)
+    creds=Credentials → real Google Calendar API (user_1)
+    """
     if tool_name == "reschedule_event":
         event_id = params.get("event_id", "")
-        events = calendar.get_all_events()
-        match = next((e for e in events if e["id"] == event_id), None)
-        if match:
-            match["start_time"] = params.get("new_start_time", "10:30")
-            match["end_time"] = params.get("new_end_time", "11:30")
-        return {"status": "rescheduled", "event_id": event_id}
+        if creds:
+            from app.services import google_calendar
+            # Try to find event by ID first, fall back to title search
+            if not event_id or event_id == "unknown":
+                title = params.get("event_title", "")
+                event_id = google_calendar.find_event_by_title(creds, title) or event_id
+            return google_calendar.patch_event(
+                creds,
+                event_id,
+                new_start_time=params.get("new_start_time", "10:30"),
+                day_of_week=params.get("day_of_week", "monday"),
+            )
+        else:
+            events = calendar.get_all_events()
+            match = next((e for e in events if e["id"] == event_id), None)
+            if match:
+                match["start_time"] = params.get("new_start_time", "10:30")
+                match["end_time"] = params.get("new_end_time", "11:30")
+            return {"status": "rescheduled", "event_id": event_id}
 
     elif tool_name == "decline_event":
         event_id = params.get("event_id", "")
-        calendar.delete_event(event_id)
-        return {"status": "declined", "event_id": event_id}
+        if creds:
+            from app.services import google_calendar
+            if not event_id or event_id == "unknown":
+                title = params.get("event_title", "")
+                event_id = google_calendar.find_event_by_title(creds, title) or event_id
+            return google_calendar.delete_event(creds, event_id)
+        else:
+            calendar.delete_event(event_id)
+            return {"status": "declined", "event_id": event_id}
 
     elif tool_name == "create_calendar_block":
-        result = tasks.create_focus_block(tasks.FocusBlockCreate(
-            title=params.get("title", "Block"),
-            start_time=params.get("start_time", "10:00"),
-            end_time=params.get("end_time", "12:00"),
-            date=params.get("date", "2026-04-12"),
-        ))
-        return result
+        if creds:
+            from app.services import google_calendar
+            from datetime import date, timedelta
+            raw_date = params.get("date", "")
+            resolved_date = _resolve_date(raw_date)
+            return google_calendar.create_event(
+                creds,
+                title=params.get("title", "Block"),
+                start_time=params.get("start_time", "10:00"),
+                end_time=params.get("end_time", "12:00"),
+                date=resolved_date,
+            )
+        else:
+            from app.mock_apis.tasks import FocusBlockCreate
+            result = tasks.create_focus_block(FocusBlockCreate(
+                title=params.get("title", "Block"),
+                start_time=params.get("start_time", "10:00"),
+                end_time=params.get("end_time", "12:00"),
+                date=params.get("date", "2026-04-12"),
+            ))
+            return result
 
     elif tool_name == "create_task":
-        result = tasks.create_task(tasks.TaskCreate(
+        from app.mock_apis.tasks import TaskCreate
+        result = tasks.create_task(TaskCreate(
             title=params.get("title", "Task"),
             due_date=params.get("due_date", "2026-04-12"),
             priority=params.get("priority", "medium"),

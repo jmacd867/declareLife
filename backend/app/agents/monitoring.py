@@ -1,18 +1,32 @@
 """
-MonitoringAgent — collects current state from mock APIs
+MonitoringAgent — collects current state.
+
+demo_user → in-memory mock APIs
+any other user_id → real Google Calendar API (tokens from Firestore) + mock health data
 """
 from app.schemas.models import CurrentState, CalendarEvent, SleepRecord, ActivityRecord
 from app.mock_apis import calendar, health, tasks
 from datetime import datetime
 
 
-async def collect(user_id: str) -> CurrentState:
-    """Gather all current state from mock data sources."""
-    events_raw = calendar.get_all_events()
+async def collect(user_id: str, manifest=None) -> CurrentState:
+    """Gather all current state. Routes to real or mock sources by user_id."""
+
+    if user_id == "demo_user":
+        events_raw = calendar.get_all_events()
+        cal_events = [CalendarEvent(**e) for e in events_raw]
+    else:
+        from app.services import google_oauth, google_calendar
+        creds = google_oauth.get_credentials(user_id)
+        if creds is None:
+            raise ValueError(f"No Google credentials found for {user_id}. Visit /api/auth/google/start?user_id={user_id}")
+        cal_events = google_calendar.get_events(creds)
+
     sleep_raw = health.get_sleep_data()
     activity_raw = health.get_activity_data()
 
-    cal_events = [CalendarEvent(**e) for e in events_raw]
+    # Health data is mock for all users (Apple Health has no public API)
+
     sleep_records = [SleepRecord(**r) for r in sleep_raw]
     activity_records = [ActivityRecord(**r) for r in activity_raw]
 
@@ -22,7 +36,18 @@ async def collect(user_id: str) -> CurrentState:
         if sleep_records else 0.0
     )
 
-    gym_this_week = sum(1 for r in activity_records[-7:] if r.gym)
+    # Gym sessions: for real users, count from calendar events using manifest keywords
+    if user_id != "demo_user" and cal_events:
+        keywords = ["gym", "lift", "legs", "upper", "lower", "push", "pull",
+                    "workout", "weights", "crossfit", "strength", "cardio"]
+        if manifest and hasattr(manifest, "life"):
+            keywords = manifest.life.fitness.gym_keywords
+        gym_this_week = sum(
+            1 for e in cal_events
+            if any(kw in e.title.lower() for kw in keywords)
+        )
+    else:
+        gym_this_week = sum(1 for r in activity_records[-7:] if r.gym)
 
     # Count early meetings (before 10:00)
     early = []

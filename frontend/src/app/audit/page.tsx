@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import { collection, onSnapshot, query, orderBy, where } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { cn, formatTimestamp, confidenceColor } from "@/lib/utils";
@@ -120,9 +120,8 @@ export default function AuditPage() {
             </thead>
             <tbody>
               {filtered.map((entry) => (
-                <>
+                <React.Fragment key={entry.id}>
                   <tr
-                    key={entry.id}
                     className="border-b border-surface-container last:border-0 hover:bg-surface-container-low/50 transition-colors cursor-pointer"
                     onClick={() => toggleExpand(entry.id)}
                   >
@@ -201,7 +200,7 @@ export default function AuditPage() {
                       </td>
                     </tr>
                   )}
-                </>
+                </React.Fragment>
               ))}
             </tbody>
           </table>

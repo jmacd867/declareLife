@@ -17,6 +17,7 @@ from app.schemas.models import (
 )
 from app.services.firebase import get_db
 from app.services import gemini
+from app.services import google_oauth
 
 import yaml
 
@@ -25,7 +26,7 @@ app = FastAPI(title="declare { life } API", version="0.1.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -254,6 +255,37 @@ async def morning_briefing(user_id: str = "demo_user"):
         media_type="audio/mpeg",
         headers={"X-Briefing-Text": briefing_text[:200]},  # preview for debugging
     )
+
+
+# ─── Google OAuth ─────────────────────────────────────────────────────────────
+
+@app.get("/api/auth/google/start")
+def google_auth_start(user_id: str = "user_1"):
+    """Redirect to Google OAuth consent screen. Visit in browser to authorize."""
+    from fastapi.responses import RedirectResponse
+    url = google_oauth.get_auth_url(user_id)
+    return RedirectResponse(url)
+
+
+@app.get("/api/auth/google/callback")
+def google_auth_callback(code: str, state: str = "user_1"):
+    """Google redirects here after consent. Exchanges code and stores tokens."""
+    from fastapi.responses import HTMLResponse
+    try:
+        google_oauth.exchange_code(code, user_id=state)
+        return HTMLResponse(
+            f"<h2>Connected!</h2><p>Google Calendar authorized for <b>{state}</b>. "
+            "You can close this tab and return to the app.</p>"
+        )
+    except Exception as e:
+        return HTMLResponse(f"<h2>Error</h2><p>{e}</p>", status_code=500)
+
+
+@app.get("/api/auth/status/{user_id}")
+def auth_status(user_id: str):
+    """Check if a user has valid Google OAuth tokens."""
+    connected = google_oauth.has_valid_tokens(user_id)
+    return {"user_id": user_id, "google_connected": connected}
 
 
 # ─── Seed Reset Endpoint ──────────────────────────────────────────────────────

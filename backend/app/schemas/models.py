@@ -19,6 +19,7 @@ class ScheduleConfig(BaseModel):
 class FitnessConfig(BaseModel):
     gym_sessions_per_week: int = 3
     preferred_days: list[str] = ["tuesday", "thursday", "saturday"]
+    gym_keywords: list[str] = ["gym", "lift", "legs", "upper", "lower", "push", "pull", "workout", "weights", "crossfit", "strength", "cardio"]
 
 class FocusConfig(BaseModel):
     notification_blackout: bool = True

@@ -25,13 +25,13 @@ async def run_cycle(user_id: str, manifest_yaml: str | None = None) -> AsyncGene
     else:
         doc = db.collection("manifests").document(user_id).get()
         if doc.exists:
-            manifest = Manifest(**doc.to_dict())
+            manifest = Manifest(**doc.to_dict().get("parsed", {}))
         else:
             manifest = Manifest()
 
     # 1. MONITOR
     yield _sse("tool_call", {"agent": "monitoring", "action": "collect_state", "status": "running"})
-    state = await monitoring.collect(user_id)
+    state = await monitoring.collect(user_id, manifest=manifest)
 
     entry = AuditEntry(
         user_id=user_id,
@@ -67,6 +67,14 @@ async def run_cycle(user_id: str, manifest_yaml: str | None = None) -> AsyncGene
         yield _sse("violation_detected", {"severity": v.severity, "description": v.description})
 
     yield _sse("tool_call", {"agent": "drift", "action": "detect_violations", "status": "done", "count": len(violations)})
+
+    # Write current_state to Firestore so frontend ConstraintCards update
+    constraint_cards = _build_constraint_cards(manifest, state, violations)
+    db.collection("current_state").document(user_id).set({
+        "userId": user_id,
+        "constraints": constraint_cards,
+        "updated_at": __import__("datetime").datetime.utcnow().isoformat(),
+    })
 
     # 3. PLAN
     yield _sse("tool_call", {"agent": "remediation", "action": "generate_plan", "status": "running"})
@@ -107,6 +115,56 @@ async def apply_plan(plan_id: str, user_id: str) -> list[AuditEntry]:
     db.collection("plans").document(plan_id).update({"status": "applied"})
 
     return entries
+
+
+def _build_constraint_cards(manifest, state, violations) -> list[dict]:
+    """Build ConstraintCard dicts from live state + violations for the frontend."""
+    violated = {v.constraint for v in violations}
+
+    def status(constraint_key: str) -> str:
+        matching = [v for v in violations if v.constraint == constraint_key]
+        if not matching:
+            return "healthy"
+        return "violation" if any(v.severity in ("P1", "P2") for v in matching) else "warning"
+
+    cards = [
+        {
+            "key": "sleep",
+            "label": "Sleep Duration",
+            "desired": f"≥ {manifest.life.sleep.minimum_hours}h",
+            "actual": f"{state.avg_sleep_hours}h",
+            "status": status("sleep.minimum_hours"),
+        },
+        {
+            "key": "meetings",
+            "label": "No Early Meetings",
+            "desired": f"after {manifest.life.schedule.no_meetings_before}",
+            "actual": f"{len(state.early_meetings)} before {manifest.life.schedule.no_meetings_before}" if state.early_meetings else "none",
+            "status": status("schedule.no_meetings_before"),
+        },
+        {
+            "key": "gym",
+            "label": "Gym Sessions",
+            "desired": f"{manifest.life.fitness.gym_sessions_per_week}× / week",
+            "actual": f"{state.gym_sessions_this_week}× this week",
+            "status": status("fitness.gym_sessions_per_week"),
+        },
+        {
+            "key": "deep_work",
+            "label": "Deep Work Blocks",
+            "desired": f"{manifest.life.schedule.deep_work_hours}h / day",
+            "actual": f"{state.deep_work_blocks_today}h blocked",
+            "status": status("schedule.deep_work_hours"),
+        },
+        {
+            "key": "meetings_per_day",
+            "label": "Max Meetings / Day",
+            "desired": f"≤ {manifest.life.schedule.max_meetings_per_day}",
+            "actual": f"{state.max_meetings_today} max day",
+            "status": status("schedule.max_meetings_per_day"),
+        },
+    ]
+    return cards
 
 
 def _sse(event: str, data: dict) -> str:
