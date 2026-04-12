@@ -2,15 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 import Sidebar from "@/components/Sidebar";
 import AppShell from "@/components/AppShell";
-<<<<<<< HEAD
 import AuthGuard from "@/components/AuthGuard";
 import { ThemeProvider } from "@/lib/ThemeContext";
 import { AuthProvider } from "@/lib/AuthContext";
-=======
-import { ThemeProvider } from "@/lib/ThemeContext";
-import { AuthProvider } from "@/lib/AuthContext";
-import AuthGuard from "@/components/AuthGuard";
->>>>>>> 5ef177be3b90c76d6823fe1754fed1bc1082fd1d
 import { Toaster } from "sonner";
 import NotificationPermissionBanner from "@/components/NotificationPermissionBanner";
 

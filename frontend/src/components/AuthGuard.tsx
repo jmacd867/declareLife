@@ -13,12 +13,7 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (loading) return;
-<<<<<<< HEAD
     if (!user && !PUBLIC_PATHS.includes(pathname)) {
-=======
-    const isPublic = PUBLIC_PATHS.includes(pathname);
-    if (!user && !isPublic) {
->>>>>>> 5ef177be3b90c76d6823fe1754fed1bc1082fd1d
       router.replace("/login");
     }
   }, [user, loading, pathname, router]);
