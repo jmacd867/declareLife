@@ -228,12 +228,14 @@ def seed_firestore():
     from app.services.firebase import get_db
     db = get_db()
 
-    # 1. manifests/demo_user
-    db.collection("manifests").document("demo_user").set({
-        "yaml": DEMO_MANIFEST_YAML,
-        "parsed": DEMO_MANIFEST_PARSED,
-        "updated_at": _ts(),
-    })
+    # 1. manifests/demo_user — preserve user-customized manifest if one exists
+    existing_manifest = db.collection("manifests").document("demo_user").get()
+    if not existing_manifest.exists or existing_manifest.to_dict().get("yaml", "").strip() == DEMO_MANIFEST_YAML.strip():
+        db.collection("manifests").document("demo_user").set({
+            "yaml": DEMO_MANIFEST_YAML,
+            "parsed": DEMO_MANIFEST_PARSED,
+            "updated_at": _ts(),
+        })
 
     # 2. current_state/demo_user
     db.collection("current_state").document("demo_user").set({

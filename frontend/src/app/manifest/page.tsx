@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import CodeMirror from "@uiw/react-codemirror";
 import { yaml } from "@codemirror/lang-yaml";
 import { oneDark } from "@codemirror/theme-one-dark";
@@ -32,8 +32,29 @@ export default function ManifestPage() {
   const { theme } = useTheme();
   const [code, setCode] = useState(DEFAULT_MANIFEST);
   const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [parsed, setParsed] = useState<unknown>(() => parse(DEFAULT_MANIFEST));
   const [parseError, setParseError] = useState<string | null>(null);
+
+  // Load saved manifest from backend on mount
+  useEffect(() => {
+    fetch(`${API}/api/manifest?user_id=${USER_ID}`)
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.manifest_yaml) {
+          setCode(data.manifest_yaml);
+          try {
+            setParsed(parse(data.manifest_yaml));
+          } catch {
+            // keep default parsed state if saved yaml is somehow unparseable
+          }
+        }
+      })
+      .catch(() => {
+        // network error — keep defaults
+      })
+      .finally(() => setLoading(false));
+  }, []);
 
   const handleChange = useCallback((value: string) => {
     setCode(value);
@@ -123,7 +144,12 @@ export default function ManifestPage() {
           <p className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant mb-2">
             Editor
           </p>
-          <div className="flex-1 rounded-3xl overflow-hidden border border-outline-variant/15 shadow-ambient">
+          <div className="flex-1 rounded-3xl overflow-hidden border border-outline-variant/15 shadow-ambient relative">
+            {loading && (
+              <div className="absolute inset-0 z-10 flex items-center justify-center bg-surface-container-lowest/80">
+                <span className="text-xs text-on-surface-variant">Loading manifest...</span>
+              </div>
+            )}
             <CodeMirror
               value={code}
               height="100%"

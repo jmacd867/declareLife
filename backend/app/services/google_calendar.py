@@ -28,6 +28,8 @@ def get_events(creds: Credentials) -> list[CalendarEvent]:
     now = datetime.now(timezone.utc)
     week_end = now + timedelta(days=7)
 
+    print(f"[google_calendar] Fetching events from {now.isoformat()} to {week_end.isoformat()}")
+
     result = service.events().list(
         calendarId="primary",
         timeMin=now.isoformat(),
@@ -37,19 +39,23 @@ def get_events(creds: Credentials) -> list[CalendarEvent]:
         maxResults=50,
     ).execute()
 
+    raw_items = result.get("items", [])
+    print(f"[google_calendar] Raw items returned: {len(raw_items)}")
+
     events = []
-    for item in result.get("items", []):
+    for item in raw_items:
         start = item.get("start", {})
         end = item.get("end", {})
+        title = item.get("summary", "(no title)")
 
         # Skip all-day events (no dateTime)
         if "dateTime" not in start:
+            print(f"[google_calendar] SKIP all-day event: '{title}' start={start}")
             continue
 
         start_dt = datetime.fromisoformat(start["dateTime"])
         end_dt = datetime.fromisoformat(end["dateTime"])
 
-        organizer_email = item.get("organizer", {}).get("email", "")
         attendees = item.get("attendees", [])
         # is_own = user is the organizer or sole attendee
         is_own = not attendees or any(
@@ -57,15 +63,18 @@ def get_events(creds: Credentials) -> list[CalendarEvent]:
             for a in attendees
         )
 
-        events.append(CalendarEvent(
+        ev = CalendarEvent(
             id=item["id"],
-            title=item.get("summary", "(no title)"),
+            title=title,
             start_time=start_dt.strftime("%H:%M"),
             end_time=end_dt.strftime("%H:%M"),
             day_of_week=DAYS[start_dt.weekday()],
             is_own=is_own,
-        ))
+        )
+        print(f"[google_calendar] INCLUDE: '{title}' {ev.day_of_week} {ev.start_time}-{ev.end_time} is_own={is_own}")
+        events.append(ev)
 
+    print(f"[google_calendar] Total events included: {len(events)}")
     return events
 
 
@@ -120,16 +129,15 @@ def create_event(creds: Credentials, title: str, start_time: str, end_time: str,
     """
     service = _service(creds)
 
-    # Use UTC for simplicity; real app would use user's timezone
-    start_iso = f"{date}T{start_time}:00"
-    end_iso = f"{date}T{end_time}:00"
+    start_iso = f"{date}T{start_time}:00Z"
+    end_iso = f"{date}T{end_time}:00Z"
 
     event = service.events().insert(
         calendarId="primary",
         body={
             "summary": title,
-            "start": {"dateTime": start_iso, "timeZone": "UTC"},
-            "end": {"dateTime": end_iso, "timeZone": "UTC"},
+            "start": {"dateTime": start_iso},
+            "end": {"dateTime": end_iso},
         },
     ).execute()
 

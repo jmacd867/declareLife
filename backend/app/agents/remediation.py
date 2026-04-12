@@ -3,10 +3,41 @@ RemediationAgent — given violations, generates a Plan using Gemini tool-callin
 Does NOT execute actions — that happens in apply().
 """
 import json
+import re
+from datetime import date, timedelta
 from app.schemas.models import Violation, Plan, ProposedAction, AuditEntry
 from app.services import gemini
 from app.services.firebase import get_db
 from app.mock_apis import calendar, tasks
+
+_DAY_NAMES = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+
+
+def _resolve_date(raw: str) -> str:
+    """
+    Normalize a date value from Gemini (which may send "Monday", "next tuesday",
+    "2026-04-14", etc.) to a YYYY-MM-DD string for the Google Calendar API.
+    Falls back to tomorrow if the value can't be parsed.
+    """
+    if not raw:
+        return str(date.today() + timedelta(days=1))
+
+    # Already a YYYY-MM-DD string
+    if re.match(r"^\d{4}-\d{2}-\d{2}$", raw.strip()):
+        return raw.strip()
+
+    # Day name like "Monday", "tuesday", "next Wednesday"
+    lower = raw.lower().strip()
+    for i, day in enumerate(_DAY_NAMES):
+        if day in lower:
+            today = date.today()
+            days_ahead = (i - today.weekday()) % 7
+            if days_ahead == 0:
+                days_ahead = 7  # always pick the *next* occurrence, not today
+            return str(today + timedelta(days=days_ahead))
+
+    # Fallback: tomorrow
+    return str(date.today() + timedelta(days=1))
 
 
 # ─── Tool definitions for Gemini ─────────────────────────────────────────────
@@ -214,13 +245,14 @@ async def _execute_tool(tool_name: str, params: dict, creds=None) -> dict:
         if creds:
             from app.services import google_calendar
             from datetime import date, timedelta
-            # Find next occurrence of the right weekday for gym/deep work blocks
+            raw_date = params.get("date", "")
+            resolved_date = _resolve_date(raw_date)
             return google_calendar.create_event(
                 creds,
                 title=params.get("title", "Block"),
                 start_time=params.get("start_time", "10:00"),
                 end_time=params.get("end_time", "12:00"),
-                date=params.get("date", str(date.today() + timedelta(days=1))),
+                date=resolved_date,
             )
         else:
             from app.mock_apis.tasks import FocusBlockCreate
