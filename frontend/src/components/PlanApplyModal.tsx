@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { cn, confidenceColor } from "@/lib/utils";
 import type { Plan, ProposedAction } from "@/lib/types";
 
@@ -22,6 +22,12 @@ export default function PlanApplyModal({
   const [applying, setApplying] = useState(false);
   const [progress, setProgress] = useState(0);
   const [actionStates, setActionStates] = useState<Record<string, "approved" | "rejected" | null>>({});
+
+  // Prevent body scroll while modal is open
+  useEffect(() => {
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = ""; };
+  }, []);
 
   if (!plan) return null;
 
@@ -47,10 +53,10 @@ export default function PlanApplyModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-on-surface/20 backdrop-blur-sm">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-on-surface/20 backdrop-blur-sm px-5">
       <div className="bg-surface-container-lowest rounded-3xl w-full max-w-2xl max-h-[85vh] flex flex-col shadow-ambient border border-outline-variant/20 animate-slide-up">
         {/* Header */}
-        <div className="flex items-start justify-between px-8 py-6 border-b border-surface-container">
+        <div className="flex items-start justify-between px-5 md:px-8 py-5 md:py-6 border-b border-surface-container">
           <div>
             <div className="flex items-center gap-2 mb-1">
               <span
@@ -78,7 +84,7 @@ export default function PlanApplyModal({
         </div>
 
         {/* Violations */}
-        <div className="px-8 py-4 border-b border-surface-container bg-surface-container-low/50">
+        <div className="px-5 md:px-8 py-4 border-b border-surface-container bg-surface-container-low/50">
           <p className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant mb-3">
             Violations Detected
           </p>
@@ -95,7 +101,7 @@ export default function PlanApplyModal({
         </div>
 
         {/* Proposed actions */}
-        <div className="flex-1 overflow-y-auto px-8 py-4 space-y-3">
+        <div className="flex-1 overflow-y-auto px-5 md:px-8 py-4 space-y-3">
           <p className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant mb-3">
             Proposed Actions
           </p>
@@ -160,7 +166,7 @@ export default function PlanApplyModal({
 
         {/* Progress bar */}
         {applying && (
-          <div className="px-8 py-3 border-t border-surface-container">
+          <div className="px-5 md:px-8 py-3 border-t border-surface-container">
             <div className="w-full bg-surface-container rounded-full h-1.5 overflow-hidden">
               <div
                 className="bg-primary h-1.5 rounded-full transition-all duration-300"
@@ -174,7 +180,7 @@ export default function PlanApplyModal({
         )}
 
         {/* Footer */}
-        <div className="flex items-center justify-between px-8 py-5 border-t border-surface-container">
+        <div className="flex items-center justify-between px-5 md:px-8 py-4 md:py-5 border-t border-surface-container">
           <button
             onClick={onClose}
             disabled={applying}

@@ -8,7 +8,7 @@ export default function SettingsPage() {
   const isDark = theme === "dark";
 
   return (
-    <main className="pt-10 pb-16 px-12 min-h-screen">
+    <main className="pt-8 pb-16 px-4 md:px-12 min-h-screen">
       {/* Page header */}
       <div className="mb-10">
         <span className="text-xs font-bold uppercase tracking-widest text-primary mb-3 block">
@@ -25,14 +25,14 @@ export default function SettingsPage() {
       <div className="max-w-2xl space-y-6">
         {/* Appearance card */}
         <div className="bg-surface-container-lowest rounded-3xl border border-outline-variant/20 shadow-ambient overflow-hidden">
-          <div className="px-8 py-5 border-b border-surface-container">
+          <div className="px-5 md:px-8 py-5 border-b border-surface-container">
             <p className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">
               Appearance
             </p>
           </div>
 
           {/* Dark mode row */}
-          <div className="px-8 py-6 flex items-center justify-between">
+          <div className="px-5 md:px-8 py-6 flex items-center justify-between">
             <div className="flex items-center gap-4">
               <div className="w-10 h-10 rounded-xl bg-surface-container flex items-center justify-center">
                 <span
@@ -71,7 +71,7 @@ export default function SettingsPage() {
           </div>
 
           {/* Theme preview */}
-          <div className="px-8 pb-6">
+          <div className="px-5 md:px-8 pb-6">
             <div className="grid grid-cols-2 gap-3">
               <button
                 onClick={() => !isDark || toggleTheme()}
@@ -115,13 +115,13 @@ export default function SettingsPage() {
 
         {/* System info card */}
         <div className="bg-surface-container-lowest rounded-3xl border border-outline-variant/20 shadow-ambient overflow-hidden">
-          <div className="px-8 py-5 border-b border-surface-container">
+          <div className="px-5 md:px-8 py-5 border-b border-surface-container">
             <p className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">
               System
             </p>
           </div>
 
-          <div className="px-8 py-6 space-y-4">
+          <div className="px-5 md:px-8 py-6 space-y-4">
             {[
               { label: "Version", value: "v0.1.0" },
               { label: "Environment", value: "demo" },

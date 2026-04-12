@@ -3,6 +3,7 @@ import "./globals.css";
 import Sidebar from "@/components/Sidebar";
 import { ThemeProvider } from "@/lib/ThemeContext";
 import { Toaster } from "sonner";
+import NotificationPermissionBanner from "@/components/NotificationPermissionBanner";
 
 export const metadata: Metadata = {
   title: "declare { life }",
@@ -17,11 +18,17 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap"
           rel="stylesheet"
         />
+        <link rel="manifest" href="/manifest.json" />
+        <meta name="theme-color" content="#0f1117" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+        <meta name="apple-mobile-web-app-title" content="declareLife" />
+        <link rel="apple-touch-icon" href="/icons/icon-192.png" />
       </head>
-      <body className="min-h-screen bg-background antialiased">
+      <body className="min-h-screen bg-background antialiased overflow-x-hidden">
         <ThemeProvider>
           <Sidebar />
-          <div className="ml-64 min-h-screen">
+          <div className="md:ml-64 min-h-screen pb-20 md:pb-0">
             {children}
           </div>
           <Toaster
@@ -38,6 +45,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               },
             }}
           />
+          <NotificationPermissionBanner />
         </ThemeProvider>
       </body>
     </html>

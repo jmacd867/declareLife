@@ -213,14 +213,14 @@ export default function Dashboard() {
   const deviations = constraints.filter((c) => c.status !== "healthy");
 
   return (
-    <main className="pt-10 pb-16 px-12 min-h-screen">
+    <main className="pt-8 pb-16 px-4 md:px-12 min-h-screen">
       {/* Hero section */}
-      <section className="mb-10 relative">
+      <section className="mb-10 flex flex-col md:block">
         <div className="max-w-2xl">
           <span className="text-xs font-bold uppercase tracking-widest text-primary mb-4 block">
             System Protocol: declare &#123; life &#125;
           </span>
-          <h1 className="text-5xl font-extrabold tracking-tighter text-on-surface mb-4 leading-none">
+          <h1 className="text-3xl md:text-5xl font-extrabold tracking-tighter text-on-surface mb-4 leading-none">
             {constraints.length === 0
               ? "Awaiting First Run."
               : isAllHealthy
@@ -341,8 +341,8 @@ export default function Dashboard() {
           )}
         </div>
 
-        {/* Floating live monitoring card */}
-        <div className="absolute top-0 right-0 glass-panel p-6 rounded-3xl shadow-ambient border border-outline-variant/15 w-72">
+        {/* Live monitoring card — floats on desktop, stacks on mobile */}
+        <div className="md:absolute md:top-0 md:right-0 mt-6 md:mt-0 glass-panel p-6 rounded-3xl shadow-ambient border border-outline-variant/15 md:w-72">
           <div className="flex items-center justify-between mb-5">
             <span className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">
               Live Monitoring
@@ -420,9 +420,9 @@ export default function Dashboard() {
         </div>
       ) : (
         /* Bento grid */
-        <div className="grid grid-cols-12 gap-6">
-          {/* SLO status cards — 8 cols */}
-          <div className="col-span-8 bg-surface-container-lowest rounded-3xl p-8 border border-outline-variant/15 shadow-ambient">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
+          {/* SLO status cards — full width on mobile, 8 cols on desktop */}
+          <div className="md:col-span-8 bg-surface-container-lowest rounded-3xl p-6 md:p-8 border border-outline-variant/15 shadow-ambient">
             <div className="flex items-start justify-between mb-6">
               <div>
                 <h2 className="text-xl font-bold tracking-tight text-on-surface">SLO Status</h2>
@@ -431,7 +431,7 @@ export default function Dashboard() {
                 </p>
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {constraints.map((card) => (
                 <ConstraintCard
                   key={card.key}
@@ -442,8 +442,8 @@ export default function Dashboard() {
             </div>
           </div>
 
-          {/* Right column — 4 cols */}
-          <div className="col-span-4 flex flex-col gap-6">
+          {/* Right column — full width on mobile, 4 cols on desktop */}
+          <div className="md:col-span-4 flex flex-col gap-6">
             {/* Deviations panel */}
             <div className="bg-surface-container-lowest rounded-3xl p-6 border border-outline-variant/15 shadow-ambient flex-1">
               <h3 className="text-base font-bold text-on-surface mb-5 flex items-center gap-2">
@@ -499,7 +499,7 @@ export default function Dashboard() {
           </div>
 
           {/* Agent feed — full width */}
-          <div className="col-span-12">
+          <div className="md:col-span-12">
             <AgentFeed entries={auditEntries} isStreaming={isStreaming} />
           </div>
         </div>

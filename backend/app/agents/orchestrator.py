@@ -8,6 +8,7 @@ from app.schemas.models import Manifest, Plan, AuditEntry
 from app.agents import monitoring, drift, remediation
 from app.services.firebase import get_db
 import yaml
+from app.services.fcm import send_push
 
 
 async def run_cycle(user_id: str, manifest_yaml: str | None = None) -> AsyncGenerator[str, None]:
@@ -65,6 +66,14 @@ async def run_cycle(user_id: str, manifest_yaml: str | None = None) -> AsyncGene
         )
         db.collection("audit_trail").document(ventry.id).set(_audit_to_dict(ventry, user_id))
         yield _sse("violation_detected", {"severity": v.severity, "description": v.description})
+        # Push notification for critical violations only
+        if v.severity == "P1":
+            send_push(
+                user_id,
+                title="Critical SLO Violation",
+                body=v.description,
+                data={"severity": v.severity, "constraint": v.constraint},
+            )
 
     yield _sse("tool_call", {"agent": "drift", "action": "detect_violations", "status": "done", "count": len(violations)})
 
@@ -88,6 +97,15 @@ async def run_cycle(user_id: str, manifest_yaml: str | None = None) -> AsyncGene
         "proposed_actions": [a.model_dump() for a in plan.proposed_actions],
         "created_at": plan.created_at,
     })
+
+    # Push notification: plan is ready for approval
+    action_count = len(plan.proposed_actions)
+    send_push(
+        user_id,
+        title="Plan Ready for Approval",
+        body=f"{action_count} action{'s' if action_count != 1 else ''} proposed. Tap to review.",
+        data={"plan_id": plan.id, "action_count": str(action_count)},
+    )
 
     yield _sse("plan_ready", {"plan_id": plan.id, "action_count": len(plan.proposed_actions)})
 
