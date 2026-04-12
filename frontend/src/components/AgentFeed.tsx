@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useRef } from "react";
 import { cn, formatTimestamp } from "@/lib/utils";
 import type { AuditEntry } from "@/lib/types";
 
@@ -31,12 +30,6 @@ interface Props {
 }
 
 export default function AgentFeed({ entries, isStreaming }: Props) {
-  const bottomRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [entries]);
-
   return (
     <div className="bg-surface-container-lowest rounded-3xl border border-outline-variant/15 shadow-ambient overflow-hidden">
       {/* Header */}
@@ -76,7 +69,7 @@ export default function AgentFeed({ entries, isStreaming }: Props) {
               </tr>
             </thead>
             <tbody>
-              {entries.slice(-50).map((entry) => (
+              {[...entries].reverse().slice(0, 50).map((entry) => (
                 <tr
                   key={entry.id}
                   className="border-b border-surface-container-low last:border-0 hover:bg-surface-container-lowest/50 transition-colors animate-fade-in"
@@ -118,7 +111,6 @@ export default function AgentFeed({ entries, isStreaming }: Props) {
             </tbody>
           </table>
         )}
-        <div ref={bottomRef} />
       </div>
     </div>
   );

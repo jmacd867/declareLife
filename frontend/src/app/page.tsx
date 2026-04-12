@@ -8,7 +8,7 @@ import ConstraintCard from "@/components/ConstraintCard";
 import AgentFeed from "@/components/AgentFeed";
 import PlanApplyModal from "@/components/PlanApplyModal";
 import IncomingInviteToast from "@/components/IncomingInviteToast";
-import type { ConstraintCard as ConstraintCardType, AuditEntry, Plan, IncomingInvite } from "@/lib/types";
+import type { ConstraintCard as ConstraintCardType, AuditEntry, Plan, IncomingInvite, CalendarEvent } from "@/lib/types";
 import { useAuth } from "@/lib/AuthContext";
 
 const _rawAPI = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
@@ -52,6 +52,7 @@ export default function Dashboard() {
   const [googleConnected, setGoogleConnected] = useState<boolean | null>(null);
   const [briefingState, setBriefingState] = useState<"idle" | "loading" | "playing">("idle");
   const [modalOpen, setModalOpen] = useState(false);
+  const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>([]);
 
   // Subscribe to audit trail — re-runs when userId changes
   useEffect(() => {
@@ -126,6 +127,16 @@ export default function Dashboard() {
       }
     });
     return unsub;
+  }, [userId]);
+
+  // Fetch calendar events for the current week — used by modal for conflict detection
+  useEffect(() => {
+    if (!userId) return;
+    const today = new Date().toISOString().slice(0, 10);
+    fetch(`${API}/api/calendar-events?user_id=${userId}&week_start=${today}`)
+      .then((r) => r.ok ? r.json() : null)
+      .then((data) => { if (data?.events) setCalendarEvents(data.events); })
+      .catch(() => {});
   }, [userId]);
 
   // Check Google Calendar auth status when in Live mode with a real UID
@@ -555,6 +566,7 @@ export default function Dashboard() {
       {activePlan && modalOpen && (
         <PlanApplyModal
           plan={activePlan}
+          calendarEvents={calendarEvents}
           onClose={() => setModalOpen(false)}
           onApplyAll={handleApplyAll}
           onApproveAction={handleApproveAction}
