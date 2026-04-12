@@ -138,6 +138,24 @@ async def apply_plan(plan_id: str, user_id: str) -> list[AuditEntry]:
     # Mark plan as applied
     db.collection("plans").document(plan_id).update({"status": "applied"})
 
+    # Re-collect state and re-run drift so current_state in Firestore reflects the fix
+    try:
+        manifest_doc = db.collection("manifests").document(user_id).get()
+        manifest_data = manifest_doc.to_dict() if manifest_doc.exists else {}
+        manifest_yaml = manifest_data.get("yaml", "")
+        manifest_obj = Manifest(**manifest_data.get("parsed", {})) if manifest_data.get("parsed") else None
+        if manifest_obj:
+            state = await monitoring.collect(user_id, manifest=manifest_obj)
+            violations = drift.detect(manifest_obj, state)
+            constraint_cards = _build_constraint_cards(manifest_obj, state, violations)
+            db.collection("current_state").document(user_id).set({
+                "userId": user_id,
+                "constraints": constraint_cards,
+                "updated_at": __import__("datetime").datetime.utcnow().isoformat(),
+            })
+    except Exception:
+        pass  # non-critical — frontend optimistic update already shows green
+
     return entries
 
 
