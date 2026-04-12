@@ -133,8 +133,38 @@ async def decide_action(plan_id: str, action_id: str, body: ActionDecisionReques
         tool = rejected_action.get("tool_called")
         params = rejected_action.get("tool_params") or {}
 
-        if tool == "accept_event":
-            # User confirmed the invite — create the calendar event now
+        if tool in ("accept_event", "decline_event") and params.get("organizer"):
+            # Incoming invite — user approved (either confirming accept or overriding decline)
+            # Always create the calendar event since user said yes
+            from app.agents.remediation import _execute_tool
+            from app.services import google_oauth
+            creds = google_oauth.get_credentials(user_id) if user_id != "demo_user" else None
+            result = await _execute_tool("accept_event", params, creds=creds)
+            # Mark the invite doc as accepted
+            invite_id = params.get("event_id")
+            if invite_id:
+                try:
+                    db.collection("incoming_invites").document(invite_id).update({"status": "accepted"})
+                except Exception:
+                    pass
+            db.collection("audit_trail").document().set({
+                "userId": user_id,
+                "timestamp": __import__("datetime").datetime.utcnow().isoformat(),
+                "agent": "orchestrator",
+                "action": "accepted_incoming_invite",
+                "description": f'Created calendar event: "{params.get("title")}" at {params.get("start_time")} on {params.get("date")}',
+                "reasoning": "User approved the invite — event added to calendar.",
+                "confidence": 1.0,
+                "status": "executed",
+                "tool_called": "accept_event",
+                "tool_params": params,
+                "tool_result": result,
+            })
+            # Close out the plan so the modal doesn't reappear
+            plan_doc_id = f"{user_id}_current"
+            db.collection("plans").document(plan_doc_id).update({"status": "applied"})
+        elif tool == "accept_event":
+            # Non-invite accept_event (regular cycle)
             from app.agents.remediation import _execute_tool
             from app.services import google_oauth
             creds = google_oauth.get_credentials(user_id) if user_id != "demo_user" else None
@@ -160,12 +190,14 @@ async def decide_action(plan_id: str, action_id: str, body: ActionDecisionReques
         event_id = params.get("event_id")
 
         if tool == "decline_event" and params.get("organizer"):
-            # This is an incoming invite rejection — user wants to keep it; mark invite as accepted
+            # Incoming invite — user confirmed decline; mark invite as declined and close plan
             if event_id:
                 try:
-                    db.collection("incoming_invites").document(event_id).update({"status": "accepted"})
+                    db.collection("incoming_invites").document(event_id).update({"status": "declined"})
                 except Exception:
                     pass
+            plan_doc_id = f"{user_id}_current"
+            db.collection("plans").document(plan_doc_id).update({"status": "applied"})
         elif event_id:
             # Regular calendar event from agent cycle — whitelist so drift skips it
             from google.cloud.firestore import ArrayUnion
