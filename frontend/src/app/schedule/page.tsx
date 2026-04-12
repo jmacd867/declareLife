@@ -48,15 +48,6 @@ const TYPE: Record<EventType, { dot: string; bg: string; text: string; border: s
   other:     { dot: "bg-on-surface-variant/40", bg: "bg-surface-container",   text: "text-on-surface-variant",  border: "border-outline-variant/20",    label: "Event" },
 };
 
-// Returns the Monday of the week containing `date`
-function getMondayOf(date: Date): Date {
-  const d = new Date(date);
-  const day = d.getDay(); // 0=Sun
-  const diff = day === 0 ? -6 : 1 - day;
-  d.setDate(d.getDate() + diff);
-  d.setHours(0, 0, 0, 0);
-  return d;
-}
 
 function toISODate(d: Date): string {
   return d.toISOString().slice(0, 10);
@@ -94,7 +85,9 @@ export default function SchedulePage() {
     setMode(m);
   };
 
-  const [weekMonday, setWeekMonday] = useState<Date>(() => getMondayOf(new Date()));
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const [weekMonday, setWeekMonday] = useState<Date>(() => { const d = new Date(); d.setHours(0,0,0,0); return d; });
   const [events, setEvents] = useState<DisplayEvent[]>([]);
   const [proposedEvents, setProposedEvents] = useState<DisplayEvent[]>([]);
   const [loading, setLoading] = useState(true);
@@ -178,25 +171,28 @@ export default function SchedulePage() {
   const allEvents = [...events, ...proposedEvents];
   const todayISO = toISODate(new Date());
 
-  // Build columns: one per day of the week
-  const columns = DAY_NAMES.map((dayName, i) => {
+  // Build columns: 7 days starting from weekMonday (which may be any day of the week)
+  const columns = Array.from({ length: 7 }, (_, i) => {
     const date = addDays(weekMonday, i);
     const dateISO = toISODate(date);
     const isToday = dateISO === todayISO;
+    const dayName = DAY_NAMES[date.getDay() === 0 ? 6 : date.getDay() - 1]; // getDay: 0=Sun,1=Mon…
     const dayEvents = allEvents
       .filter((e) => e.day_of_week === dayName)
       .sort((a, b) => a.start_time.localeCompare(b.start_time));
     return { dayName, date, dateISO, isToday, dayEvents, i };
   });
 
-  // Sorted list for the list view
+  // Sorted list for the list view — order by actual date order (column index)
   const listEvents = [...allEvents].sort((a, b) => {
-    const di = DAY_NAMES.indexOf(a.day_of_week) - DAY_NAMES.indexOf(b.day_of_week);
+    const aIdx = columns.findIndex((c) => c.dayName === a.day_of_week);
+    const bIdx = columns.findIndex((c) => c.dayName === b.day_of_week);
+    const di = aIdx - bIdx;
     return di !== 0 ? di : a.start_time.localeCompare(b.start_time);
   });
 
   const totalEvents = allEvents.length;
-  const isCurrentWeek = toISODate(weekMonday) === toISODate(getMondayOf(new Date()));
+  const isCurrentWeek = toISODate(weekMonday) === todayISO;
 
   return (
     <main className="pt-8 pb-16 px-4 md:px-12 min-h-screen">
@@ -275,7 +271,7 @@ export default function SchedulePage() {
           </span>
           {!isCurrentWeek && (
             <button
-              onClick={() => setWeekMonday(getMondayOf(new Date()))}
+              onClick={() => { const d = new Date(); d.setHours(0,0,0,0); setWeekMonday(d); }}
               className="text-[11px] font-bold text-primary bg-primary-fixed/30 hover:bg-primary-fixed/50 px-2.5 py-1 rounded-full transition-colors"
             >
               Today
@@ -332,7 +328,7 @@ export default function SchedulePage() {
         <>
           {/* Desktop 7-col grid */}
           <div className="hidden md:grid md:grid-cols-7 gap-3 mb-6">
-            {columns.map(({ dayName, date, isToday, dayEvents, i }) => (
+            {columns.map(({ dayName, date, isToday, dayEvents }) => (
               <div
                 key={dayName}
                 className={cn(
@@ -345,7 +341,7 @@ export default function SchedulePage() {
                 {/* Day header */}
                 <div className="mb-1">
                   <span className={cn("text-[10px] font-bold uppercase tracking-widest block", isToday ? "text-primary" : "text-on-surface-variant")}>
-                    {DAY_SHORT[i]}
+                    {DAY_SHORT[date.getDay() === 0 ? 6 : date.getDay() - 1]}
                   </span>
                   <span className={cn("text-lg font-extrabold leading-none tracking-tight", isToday ? "text-primary" : "text-on-surface")}>
                     {date.getDate()}
@@ -363,7 +359,7 @@ export default function SchedulePage() {
 
           {/* Mobile: day list */}
           <div className="md:hidden space-y-3 mb-6">
-            {columns.filter((c) => c.dayEvents.length > 0).map(({ dayName, date, isToday, dayEvents, i }) => (
+            {columns.filter((c) => c.dayEvents.length > 0).map(({ dayName, date, isToday, dayEvents }) => (
               <div
                 key={dayName}
                 className={cn(
@@ -373,7 +369,7 @@ export default function SchedulePage() {
               >
                 <div className="flex items-center gap-2 mb-3">
                   <span className={cn("text-sm font-bold", isToday ? "text-primary" : "text-on-surface")}>
-                    {DAY_FULL[i]} {date.getDate()}
+                    {DAY_FULL[date.getDay() === 0 ? 6 : date.getDay() - 1]} {date.getDate()}
                   </span>
                   {isToday && <span className="text-[10px] font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-full">Today</span>}
                 </div>
@@ -399,16 +395,16 @@ export default function SchedulePage() {
               </div>
               <div className="divide-y divide-surface-container">
                 {listEvents.map((ev, i) => {
-                  const dayIdx = DAY_NAMES.indexOf(ev.day_of_week);
+                  const col = columns.find((c) => c.dayName === ev.day_of_week);
+                  const colDate = col?.date ?? weekMonday;
                   const showDayHeader = i === 0 || listEvents[i - 1].day_of_week !== ev.day_of_week;
-                  const colDate = addDays(weekMonday, dayIdx);
                   const isToday = toISODate(colDate) === todayISO;
                   return (
                     <div key={`list-${ev.id}-${ev.source}-${i}`}>
                       {showDayHeader && (
                         <div className={cn("px-6 py-2 flex items-center gap-2", isToday ? "bg-primary/5" : "bg-surface-container-low/40")}>
                           <span className={cn("text-[10px] font-bold uppercase tracking-widest", isToday ? "text-primary" : "text-on-surface-variant")}>
-                            {DAY_FULL[dayIdx]} {colDate.getDate()} {MONTH_SHORT[colDate.getMonth()]}
+                            {DAY_FULL[colDate.getDay() === 0 ? 6 : colDate.getDay() - 1]} {colDate.getDate()} {MONTH_SHORT[colDate.getMonth()]}
                           </span>
                           {isToday && <span className="text-[10px] font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-full">Today</span>}
                         </div>
