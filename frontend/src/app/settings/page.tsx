@@ -5,11 +5,31 @@ import { useAuth } from "@/lib/AuthContext";
 import { auth } from "@/lib/firebase";
 import { signOut } from "firebase/auth";
 import { cn } from "@/lib/utils";
+import { useState, useEffect } from "react";
+import { registerForPushNotifications, notificationPermissionStatus } from "@/lib/notifications";
 
 export default function SettingsPage() {
   const { theme, toggleTheme } = useTheme();
   const { user } = useAuth();
   const isDark = theme === "dark";
+
+  const [notifPermission, setNotifPermission] = useState<NotificationPermission | "unsupported">("default");
+  const [notifRegistering, setNotifRegistering] = useState(false);
+  const [notifResult, setNotifResult] = useState<"success" | "failed" | null>(null);
+
+  useEffect(() => {
+    setNotifPermission(notificationPermissionStatus());
+  }, []);
+
+  const handleEnableNotifications = async () => {
+    setNotifRegistering(true);
+    setNotifResult(null);
+    const userId = user?.uid ?? "demo_user";
+    const token = await registerForPushNotifications(userId);
+    setNotifPermission(notificationPermissionStatus());
+    setNotifResult(token ? "success" : "failed");
+    setNotifRegistering(false);
+  };
 
   return (
     <main className="pt-8 pb-16 px-4 md:px-12 min-h-screen">
@@ -137,6 +157,68 @@ export default function SettingsPage() {
                 </p>
               </button>
             </div>
+          </div>
+        </div>
+
+        {/* Notifications card */}
+        <div className="bg-surface-container-lowest rounded-3xl border border-outline-variant/20 shadow-ambient overflow-hidden">
+          <div className="px-5 md:px-8 py-5 border-b border-surface-container">
+            <p className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">
+              Notifications
+            </p>
+          </div>
+
+          <div className="px-5 md:px-8 py-6 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <div className="w-10 h-10 rounded-xl bg-surface-container flex items-center justify-center shrink-0">
+                <span className="material-symbols-outlined text-on-surface-variant" style={{ fontSize: "20px" }}>
+                  notifications
+                </span>
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-on-surface">Push Notifications</p>
+                <p className="text-xs text-on-surface-variant mt-0.5">
+                  {notifPermission === "granted"
+                    ? "Permission granted"
+                    : notifPermission === "denied"
+                    ? "Blocked by browser — update site settings to allow"
+                    : notifPermission === "unsupported"
+                    ? "Not supported in this browser"
+                    : "Not yet enabled"}
+                </p>
+                {notifResult === "success" && (
+                  <p className="text-xs text-status-healthy-text mt-1 font-semibold">Token registered successfully</p>
+                )}
+                {notifResult === "failed" && (
+                  <p className="text-xs text-error mt-1 font-semibold">Registration failed — check browser permission</p>
+                )}
+              </div>
+            </div>
+
+            {notifPermission !== "denied" && notifPermission !== "unsupported" && (
+              <button
+                onClick={handleEnableNotifications}
+                disabled={notifRegistering}
+                className={cn(
+                  "flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all shrink-0",
+                  notifPermission === "granted"
+                    ? "bg-surface-container hover:bg-surface-container-high text-on-surface-variant"
+                    : "bg-primary text-on-primary hover:opacity-90",
+                  notifRegistering && "opacity-50 cursor-default"
+                )}
+              >
+                {notifRegistering ? (
+                  <svg className="animate-spin h-3.5 w-3.5" viewBox="0 0 24 24" fill="none">
+                    <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2.5" strokeDasharray="14 42" />
+                  </svg>
+                ) : (
+                  <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>
+                    {notifPermission === "granted" ? "refresh" : "notifications_active"}
+                  </span>
+                )}
+                {notifPermission === "granted" ? "Re-register" : "Enable"}
+              </button>
+            )}
           </div>
         </div>
 

@@ -2,18 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { registerForPushNotifications, notificationPermissionStatus } from "@/lib/notifications";
-
-const USER_ID_KEY = "declare_life_user_id";
+import { useAuth } from "@/lib/AuthContext";
 
 export default function NotificationPermissionBanner() {
   const [show, setShow] = useState(false);
-  const [userId, setUserId] = useState("demo_user");
+  const { user } = useAuth();
 
   useEffect(() => {
-    // Read the userId from localStorage if available (set by page.tsx toggle)
-    const stored = localStorage.getItem(USER_ID_KEY);
-    if (stored) setUserId(stored);
-
     const status = notificationPermissionStatus();
     if (status === "default") {
       setShow(true);
@@ -22,6 +17,7 @@ export default function NotificationPermissionBanner() {
 
   const handleEnable = async () => {
     setShow(false);
+    const userId = user?.uid ?? "demo_user";
     await registerForPushNotifications(userId);
   };
 
