@@ -1,12 +1,24 @@
 import os
+import json
+import tempfile
 from google import genai
 from google.genai import types
 
 _client = None
 
+def _setup_vertex_credentials():
+    """Write GOOGLE_APPLICATION_CREDENTIALS_JSON to a temp file if set."""
+    json_str = os.getenv("GOOGLE_APPLICATION_CREDENTIALS_JSON")
+    if json_str and not os.getenv("GOOGLE_APPLICATION_CREDENTIALS"):
+        tmp = tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False)
+        tmp.write(json_str)
+        tmp.flush()
+        os.environ["GOOGLE_APPLICATION_CREDENTIALS"] = tmp.name
+
 def get_client() -> genai.Client:
     global _client
     if _client is None:
+        _setup_vertex_credentials()
         _client = genai.Client(
             vertexai=True,
             project=os.getenv("GOOGLE_CLOUD_PROJECT", "declare-life"),
