@@ -5,6 +5,8 @@ All functions take a `google.oauth2.credentials.Credentials` object
 (obtained via google_oauth.get_credentials(user_id)).
 """
 from datetime import datetime, timedelta, timezone
+import httplib2
+import google_auth_httplib2
 from googleapiclient.discovery import build
 from google.oauth2.credentials import Credentials
 
@@ -12,69 +14,97 @@ from app.schemas.models import CalendarEvent
 
 DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
 
+_TIMEOUT = 15  # seconds for all Google Calendar API calls
+
 
 def _service(creds: Credentials):
-    return build("calendar", "v3", credentials=creds, cache_discovery=False)
+    """Build Calendar service using AuthorizedHttp with a hard timeout.
 
-
-def get_events(creds: Credentials) -> list[CalendarEvent]:
+    This prevents the googleapiclient auto-refresh from hanging indefinitely
+    when oauth2.googleapis.com is unreachable (the default httplib2 has no timeout).
     """
-    Fetch this week's events from the primary calendar.
-    Maps Google Calendar events to CalendarEvent schema.
+    authorized_http = google_auth_httplib2.AuthorizedHttp(
+        creds,
+        http=httplib2.Http(timeout=_TIMEOUT),
+    )
+    return build("calendar", "v3", http=authorized_http, cache_discovery=False)
+
+
+def get_events(
+    creds: Credentials,
+    time_min: datetime | None = None,
+    time_max: datetime | None = None,
+) -> list[CalendarEvent]:
+    """
+    Fetch events from ALL calendars for the given time window.
+    Iterates every calendar in the user's list so secondary calendars
+    (e.g. a university "Uni" calendar) are included alongside primary.
+    Defaults to the next 7 days from now if no range is supplied.
     """
     service = _service(creds)
 
-    # Fetch events for the next 7 days from now
-    now = datetime.now(timezone.utc)
-    week_end = now + timedelta(days=7)
+    if time_min is None:
+        time_min = datetime.now(timezone.utc)
+    if time_max is None:
+        time_max = time_min + timedelta(days=7)
 
-    print(f"[google_calendar] Fetching events from {now.isoformat()} to {week_end.isoformat()}")
+    # Collect all calendar IDs the user has access to
+    cal_list = service.calendarList().list().execute()
+    calendar_ids = [c["id"] for c in cal_list.get("items", [])]
+    if not calendar_ids:
+        calendar_ids = ["primary"]
 
-    result = service.events().list(
-        calendarId="primary",
-        timeMin=now.isoformat(),
-        timeMax=week_end.isoformat(),
-        singleEvents=True,
-        orderBy="startTime",
-        maxResults=50,
-    ).execute()
+    seen_ids: set[str] = set()
+    events: list[CalendarEvent] = []
 
-    raw_items = result.get("items", [])
-    print(f"[google_calendar] Raw items returned: {len(raw_items)}")
-
-    events = []
-    for item in raw_items:
-        start = item.get("start", {})
-        end = item.get("end", {})
-        title = item.get("summary", "(no title)")
-
-        # Skip all-day events (no dateTime)
-        if "dateTime" not in start:
-            print(f"[google_calendar] SKIP all-day event: '{title}' start={start}")
+    for cal_id in calendar_ids:
+        try:
+            result = service.events().list(
+                calendarId=cal_id,
+                timeMin=time_min.isoformat(),
+                timeMax=time_max.isoformat(),
+                singleEvents=True,
+                orderBy="startTime",
+                maxResults=100,
+            ).execute()
+        except Exception as e:
+            print(f"[google_calendar] SKIP calendar {cal_id}: {e}")
             continue
 
-        start_dt = datetime.fromisoformat(start["dateTime"])
-        end_dt = datetime.fromisoformat(end["dateTime"])
+        for item in result.get("items", []):
+            event_id = item.get("id", "")
+            if event_id in seen_ids:
+                continue  # deduplicate events shared across multiple calendars
+            seen_ids.add(event_id)
 
-        attendees = item.get("attendees", [])
-        # is_own = user is the organizer or sole attendee
-        is_own = not attendees or any(
-            a.get("self") and a.get("responseStatus") != "declined"
-            for a in attendees
-        )
+            start = item.get("start", {})
+            end = item.get("end", {})
+            title = item.get("summary", "(no title)")
 
-        ev = CalendarEvent(
-            id=item["id"],
-            title=title,
-            start_time=start_dt.strftime("%H:%M"),
-            end_time=end_dt.strftime("%H:%M"),
-            day_of_week=DAYS[start_dt.weekday()],
-            is_own=is_own,
-        )
-        print(f"[google_calendar] INCLUDE: '{title}' {ev.day_of_week} {ev.start_time}-{ev.end_time} is_own={is_own}")
-        events.append(ev)
+            # Skip all-day events (no dateTime)
+            if "dateTime" not in start:
+                continue
 
-    print(f"[google_calendar] Total events included: {len(events)}")
+            start_dt = datetime.fromisoformat(start["dateTime"])
+            end_dt = datetime.fromisoformat(end["dateTime"])
+
+            attendees = item.get("attendees", [])
+            is_own = not attendees or any(
+                a.get("self") and a.get("responseStatus") != "declined"
+                for a in attendees
+            )
+
+            events.append(CalendarEvent(
+                id=event_id,
+                title=title,
+                start_time=start_dt.strftime("%H:%M"),
+                end_time=end_dt.strftime("%H:%M"),
+                day_of_week=DAYS[start_dt.weekday()],
+                is_own=is_own,
+            ))
+
+    events.sort(key=lambda e: (DAYS.index(e.day_of_week), e.start_time))
+    print(f"[google_calendar] Total events across all calendars: {len(events)}")
     return events
 
 
@@ -124,20 +154,25 @@ def delete_event(creds: Credentials, event_id: str) -> dict:
 
 def create_event(creds: Credentials, title: str, start_time: str, end_time: str, date: str) -> dict:
     """
-    Create a new event on the primary calendar.
+    Create a new event on the primary calendar in the calendar's local timezone.
     date: "YYYY-MM-DD", start_time/end_time: "HH:MM"
     """
     service = _service(creds)
 
-    start_iso = f"{date}T{start_time}:00Z"
-    end_iso = f"{date}T{end_time}:00Z"
+    # Look up the calendar's timezone so the event lands at the right local time
+    # (without this, a bare 'Z' suffix forces UTC and shifts the event by hours).
+    cal_meta = service.calendars().get(calendarId="primary").execute()
+    tz = cal_meta.get("timeZone", "America/Chicago")
+
+    start_iso = f"{date}T{start_time}:00"
+    end_iso = f"{date}T{end_time}:00"
 
     event = service.events().insert(
         calendarId="primary",
         body={
             "summary": title,
-            "start": {"dateTime": start_iso},
-            "end": {"dateTime": end_iso},
+            "start": {"dateTime": start_iso, "timeZone": tz},
+            "end":   {"dateTime": end_iso,   "timeZone": tz},
         },
     ).execute()
 

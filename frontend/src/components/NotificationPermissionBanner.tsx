@@ -28,7 +28,7 @@ export default function NotificationPermissionBanner() {
   if (!show) return null;
 
   return (
-    <div className="fixed bottom-20 md:bottom-6 left-4 right-4 md:left-auto md:right-auto md:w-[28rem] md:mx-auto z-40 flex items-center gap-4 px-5 py-4 rounded-2xl border border-outline-variant/40 bg-surface-container-high shadow-ambient">
+    <div className="fixed bottom-20 md:bottom-6 left-4 right-4 md:left-[17rem] md:right-auto md:w-[28rem] z-[55] flex items-center gap-4 px-5 py-4 rounded-2xl border border-outline-variant/40 bg-surface-container-high shadow-ambient">
       <span className="material-symbols-outlined text-primary shrink-0" style={{ fontSize: "20px" }}>
         notifications
       </span>

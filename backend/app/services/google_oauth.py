@@ -2,11 +2,17 @@
 google_oauth.py — OAuth2 token storage and refresh for Google APIs.
 
 Setup (run once before demo):
-    GET /api/auth/google/start?user_id=user_1
+    GET /api/auth/google/start?user_id=<firebase_uid>
     → redirects to Google consent screen
     → callback stores tokens in Firestore users/{user_id}/google_tokens
 """
 import os
+
+# Allow the OAuth token response to include extra base scopes (openid, email,
+# profile) that Google appends when the user already granted them via Firebase.
+# Without this, requests_oauthlib raises "Scope has changed" on exchange_code.
+os.environ.setdefault("OAUTHLIB_RELAX_TOKEN_SCOPE", "1")
+
 from datetime import datetime, timezone
 
 from google.oauth2.credentials import Credentials
@@ -72,8 +78,10 @@ def store_tokens(user_id: str, creds: Credentials):
 def get_credentials(user_id: str) -> Credentials | None:
     """
     Load credentials from Firestore. Refresh if expired.
-    Returns None if no tokens stored for this user.
+    Returns None if no tokens stored for this user or if refresh fails.
     """
+    import functools
+    import requests as _requests
     db = get_db()
     doc = db.collection("users").document(user_id).collection("google_tokens").document("primary").get()
     if not doc.exists:
@@ -88,21 +96,29 @@ def get_credentials(user_id: str) -> Credentials | None:
         token_uri=data["token_uri"],
         client_id=data["client_id"],
         client_secret=data["client_secret"],
-        scopes=data.get("scopes", SCOPES),
+        scopes=None,  # skip scope validation on refresh — stored token is already authorized
         expiry=expiry,
     )
 
     if creds.expired and creds.refresh_token:
-        creds.refresh(Request())
-        store_tokens(user_id, creds)
+        try:
+            session = _requests.Session()
+            # google-auth 2.x: timeout goes on the session, not Request.__init__
+            session.request = functools.partial(session.request, timeout=10)
+            creds.refresh(Request(session=session))
+            store_tokens(user_id, creds)
+        except Exception as e:
+            print(f"[google_oauth] Token refresh failed for {user_id}: {type(e).__name__}: {e}")
+            return None
 
     return creds
 
 
 def has_valid_tokens(user_id: str) -> bool:
-    """Check if user has stored (and refreshable) tokens."""
+    """Check if user has stored tokens in Firestore (fast check, no refresh attempt)."""
     try:
-        creds = get_credentials(user_id)
-        return creds is not None
+        db = get_db()
+        doc = db.collection("users").document(user_id).collection("google_tokens").document("primary").get()
+        return doc.exists
     except Exception:
         return False

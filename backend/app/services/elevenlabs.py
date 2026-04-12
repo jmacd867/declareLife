@@ -5,8 +5,8 @@ Returns raw audio bytes (mp3) ready to stream back to the client.
 import os
 import httpx
 
-# Rachel — calm, clear, professional female voice
-VOICE_ID = "21m00Tcm4TlvDq8ikWAM"
+# Daniel — British male voice; calm, composed, well-suited for a JARVIS-style AI assistant
+VOICE_ID = "onwK4e9ZLuTAKqWW03F9"
 
 # eleven_multilingual_v2 is ElevenLabs' most capable v2 model;
 # swap for "eleven_turbo_v2_5" if latency matters more than quality.
@@ -30,9 +30,9 @@ async def synthesize(text: str) -> bytes:
         "text": text,
         "model_id": MODEL_ID,
         "voice_settings": {
-            "stability": 0.55,
+            "stability": 0.72,       # higher stability = controlled, unhurried JARVIS cadence
             "similarity_boost": 0.75,
-            "style": 0.1,
+            "style": 0.0,            # no style exaggeration — keep it flat and authoritative
             "use_speaker_boost": True,
         },
     }

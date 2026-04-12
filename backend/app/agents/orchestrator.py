@@ -32,7 +32,11 @@ async def run_cycle(user_id: str, manifest_yaml: str | None = None) -> AsyncGene
 
     # 1. MONITOR
     yield _sse("tool_call", {"agent": "monitoring", "action": "collect_state", "status": "running"})
-    state = await monitoring.collect(user_id, manifest=manifest)
+    try:
+        state = await monitoring.collect(user_id, manifest=manifest)
+    except Exception as e:
+        yield _sse("error", {"message": f"Failed to collect state: {e}"})
+        return
 
     entry = AuditEntry(
         user_id=user_id,
@@ -89,8 +93,10 @@ async def run_cycle(user_id: str, manifest_yaml: str | None = None) -> AsyncGene
     yield _sse("tool_call", {"agent": "remediation", "action": "generate_plan", "status": "running"})
     plan = await remediation.plan(violations, user_id)
 
-    # Store plan in Firestore for frontend to pick up via onSnapshot
-    db.collection("plans").document(plan.id).set({
+    # Use a fixed document ID per user so each cycle REPLACES the previous plan
+    # rather than accumulating unlimited plan documents in Firestore.
+    plan_doc_id = f"{user_id}_current"
+    db.collection("plans").document(plan_doc_id).set({
         "userId": user_id,
         "status": "pending_approval",
         "violations": [v.model_dump() for v in plan.violations],
@@ -104,10 +110,10 @@ async def run_cycle(user_id: str, manifest_yaml: str | None = None) -> AsyncGene
         user_id,
         title="Plan Ready for Approval",
         body=f"{action_count} action{'s' if action_count != 1 else ''} proposed. Tap to review.",
-        data={"plan_id": plan.id, "action_count": str(action_count)},
+        data={"plan_id": plan_doc_id, "action_count": str(action_count)},
     )
 
-    yield _sse("plan_ready", {"plan_id": plan.id, "action_count": len(plan.proposed_actions)})
+    yield _sse("plan_ready", {"plan_id": plan_doc_id, "action_count": len(plan.proposed_actions)})
 
 
 async def apply_plan(plan_id: str, user_id: str) -> list[AuditEntry]:

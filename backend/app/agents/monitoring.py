@@ -49,9 +49,16 @@ async def collect(user_id: str, manifest=None) -> CurrentState:
     else:
         gym_this_week = sum(1 for r in activity_records[-7:] if r.gym)
 
-    # Count early meetings (before 10:00)
+    # Count early MEETINGS (before 10:00) — exclude personal blocks so gym/deep
+    # work sessions at 05:00 don't falsely trigger the no_meetings_before SLO.
+    _personal = {"gym", "lift", "workout", "deep work", "focus", "flow",
+                 "pomodoro", "sleep", "rest", "run", "cardio", "legs",
+                 "upper", "lower", "push", "pull", "weights", "crossfit"}
     early = []
     for ev in cal_events:
+        title_lower = ev.title.lower()
+        if any(kw in title_lower for kw in _personal):
+            continue  # personal block, not a meeting
         try:
             hour = int(ev.start_time.split(":")[0])
             if hour < 10:
@@ -64,6 +71,20 @@ async def collect(user_id: str, manifest=None) -> CurrentState:
     day_counts = Counter(ev.day_of_week for ev in cal_events)
     max_meetings = max(day_counts.values()) if day_counts else 0
 
+    # Deep work hours today — count events whose title contains deep-work keywords
+    from datetime import date as _date
+    today_name = ["monday","tuesday","wednesday","thursday","friday","saturday","sunday"][_date.today().weekday()]
+    deep_work_keywords = ["deep work", "focus", "flow", "pomodoro"]
+    deep_work_today = 0.0
+    for ev in cal_events:
+        if ev.day_of_week == today_name and any(kw in ev.title.lower() for kw in deep_work_keywords):
+            try:
+                sh, sm = map(int, ev.start_time.split(":"))
+                eh, em = map(int, ev.end_time.split(":"))
+                deep_work_today += (eh * 60 + em - sh * 60 - sm) / 60
+            except (ValueError, IndexError):
+                pass
+
     return CurrentState(
         user_id=user_id,
         calendar_events=cal_events,
@@ -71,7 +92,7 @@ async def collect(user_id: str, manifest=None) -> CurrentState:
         activity_records=activity_records,
         avg_sleep_hours=round(avg_sleep, 1),
         gym_sessions_this_week=gym_this_week,
-        deep_work_blocks_today=0.0,  # TODO: derive from focus blocks
+        deep_work_blocks_today=round(deep_work_today, 1),
         max_meetings_today=max_meetings,
         early_meetings=early,
     )

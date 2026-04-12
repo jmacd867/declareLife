@@ -38,6 +38,12 @@ app.include_router(calendar.router)
 app.include_router(health.router)
 app.include_router(tasks.router)
 
+# Auto-seed in-memory mock data on startup so demo_user always has events
+from app.seed_demo_data import DEMO_EVENTS, DEMO_SLEEP, DEMO_ACTIVITY
+from app.mock_apis import health as _health_api
+calendar.seed_events(DEMO_EVENTS)
+_health_api.seed_health(DEMO_SLEEP, DEMO_ACTIVITY)
+
 
 # ─── Health ──────────────────────────────────────────────────────────────────
 
@@ -229,7 +235,11 @@ async def morning_briefing(user_id: str = "demo_user"):
 
     # Ask Gemini to write the briefing script
     briefing_text = await gemini.generate(
-        f"""Write a calm 20-second spoken morning briefing for a personal life infrastructure system.
+        f"""You are JARVIS, the AI assistant from Iron Man. You are highly intelligent, calm, and composed,
+        with a polite, refined, slightly formal British butler-like tone. You are subtly witty and occasionally
+        dryly sarcastic, but never disrespectful. You anticipate needs and frame suggestions as assistance.
+
+        Deliver a concise morning systems briefing — no longer than 30 seconds when spoken aloud.
 
         Current stats:
         - SLOs met: {met_count} of {slo_count}
@@ -238,11 +248,13 @@ async def morning_briefing(user_id: str = "demo_user"):
         - Active violations: {len(violations)} — {violation_summary}
 
         Rules:
-        - Start with exactly "Good morning."
-        - Be concise, authoritative, and use light infrastructure metaphors.
-        - Do not use markdown, bullet points, or special characters.
-        - Plain prose only — this will be read aloud by a voice synthesizer.
-        - End with one short actionable recommendation.
+        - Begin with "Good morning." in JARVIS's calm, assured tone.
+        - Use infrastructure and systems metaphors naturally.
+        - Be concise and articulate — complete sentences, no slang, no filler.
+        - If there are violations, note them with measured urgency and briefly suggest a course of action.
+        - If all systems are nominal, acknowledge it with quiet satisfaction.
+        - A single dry remark is permitted, but keep it understated and clever.
+        - Do NOT use markdown, bullet points, or any formatting — plain spoken prose only.
         """
     )
 
@@ -275,6 +287,107 @@ async def notify_morning_briefing(user_id: str = "demo_user"):
         data={"type": "morning_briefing"},
     )
     return {"status": "sent" if sent else "no_token", "user_id": user_id}
+
+
+# ─── Debug: list all calendars ───────────────────────────────────────────────
+
+@app.get("/api/debug/calendars")
+def debug_calendars(user_id: str = "user_1"):
+    """List every calendar visible to this user with event counts for this week."""
+    from app.services import google_oauth
+    from datetime import datetime, timedelta, timezone
+
+    creds = google_oauth.get_credentials(user_id)
+    if creds is None:
+        raise HTTPException(status_code=401, detail="No credentials")
+
+    from app.services.google_calendar import _service
+    service = _service(creds)
+
+    now = datetime.now(timezone.utc)
+    monday = (now - timedelta(days=now.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
+    sunday_end = monday + timedelta(days=7)
+
+    cal_list = service.calendarList().list().execute()
+    result = []
+    for cal in cal_list.get("items", []):
+        cal_id = cal["id"]
+        cal_name = cal.get("summary", "?")
+        try:
+            events = service.events().list(
+                calendarId=cal_id,
+                timeMin=monday.isoformat(),
+                timeMax=sunday_end.isoformat(),
+                singleEvents=True,
+                maxResults=50,
+            ).execute()
+            items = events.get("items", [])
+            result.append({
+                "id": cal_id,
+                "name": cal_name,
+                "access": cal.get("accessRole"),
+                "events_this_week": len(items),
+                "event_titles": [e.get("summary", "?") for e in items],
+            })
+        except Exception as e:
+            result.append({"id": cal_id, "name": cal_name, "error": str(e)})
+
+    return {"calendars": result, "total": len(result)}
+
+
+# ─── Calendar Events ─────────────────────────────────────────────────────────
+
+@app.get("/api/calendar-events")
+async def get_calendar_events(user_id: str = "demo_user", week_start: str | None = None):
+    """
+    Return calendar events for the given user and week.
+    week_start: ISO date string YYYY-MM-DD for the Monday of the desired week.
+                Defaults to the Monday of the current week.
+    """
+    from datetime import datetime, timedelta, timezone
+
+    # Resolve the Monday of the requested week
+    if week_start:
+        try:
+            monday = datetime.fromisoformat(week_start).replace(
+                hour=0, minute=0, second=0, microsecond=0, tzinfo=timezone.utc
+            )
+        except ValueError:
+            raise HTTPException(status_code=400, detail="week_start must be YYYY-MM-DD")
+    else:
+        today = datetime.now(timezone.utc)
+        monday = (today - timedelta(days=today.weekday())).replace(
+            hour=0, minute=0, second=0, microsecond=0
+        )
+    sunday_end = monday + timedelta(days=7)
+
+    if user_id == "demo_user":
+        # Mock events have day_of_week but no dates — assign actual dates for this week
+        raw = calendar.get_all_events()
+        day_map = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+        enriched = []
+        for ev in raw:
+            try:
+                day_idx = day_map.index(ev["day_of_week"])
+            except ValueError:
+                day_idx = 0
+            event_date = (monday + timedelta(days=day_idx)).date().isoformat()
+            enriched.append({**ev, "date": event_date})
+        return {"events": enriched, "source": "mock", "week_start": monday.date().isoformat()}
+    else:
+        from app.services import google_oauth, google_calendar
+        creds = google_oauth.get_credentials(user_id)
+        if creds is None:
+            raise HTTPException(status_code=401, detail="No Google credentials. Authorize first.")
+        try:
+            events = google_calendar.get_events(creds, time_min=monday, time_max=sunday_end)
+            return {
+                "events": [e.model_dump() for e in events],
+                "source": "google",
+                "week_start": monday.date().isoformat(),
+            }
+        except Exception as e:
+            raise HTTPException(status_code=502, detail=f"Google Calendar error: {e}")
 
 
 # ─── Google OAuth ─────────────────────────────────────────────────────────────

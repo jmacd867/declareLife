@@ -9,10 +9,12 @@ import AgentFeed from "@/components/AgentFeed";
 import PlanApplyModal from "@/components/PlanApplyModal";
 import IncomingInviteToast from "@/components/IncomingInviteToast";
 import type { ConstraintCard as ConstraintCardType, AuditEntry, Plan, IncomingInvite } from "@/lib/types";
+import { useAuth } from "@/lib/AuthContext";
 
-const API = process.env.NEXT_PUBLIC_API_URL;
+const _rawAPI = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+const API = _rawAPI.startsWith("http") ? _rawAPI : `https://${_rawAPI}`;
 
-type UserId = "demo_user" | "user_1";
+type Mode = "demo" | "live";
 
 const SEED_CONSTRAINTS: ConstraintCardType[] = [
   { key: "sleep", label: "Sleep Duration", desired: "≥ 7h", actual: "5.8h", status: "violation" },
@@ -23,7 +25,23 @@ const SEED_CONSTRAINTS: ConstraintCardType[] = [
 ];
 
 export default function Dashboard() {
-  const [userId, setUserId] = useState<UserId>("demo_user");
+  const { user } = useAuth();
+
+  // "mode" is what the user toggled; the actual userId for API calls is derived.
+  const [mode, setMode] = useState<Mode>(() => {
+    if (typeof window !== "undefined") {
+      return localStorage.getItem("userMode") === "live" ? "live" : "demo";
+    }
+    return "demo";
+  });
+
+  // Live mode uses the Firebase-authenticated UID; Demo mode uses the mock user.
+  const userId = mode === "demo" ? "demo_user" : (user?.uid ?? "");
+
+  const switchMode = (m: Mode) => {
+    localStorage.setItem("userMode", m);
+    setMode(m);
+  };
   const [constraints, setConstraints] = useState<ConstraintCardType[]>(SEED_CONSTRAINTS);
   const [auditEntries, setAuditEntries] = useState<AuditEntry[]>([]);
   const [activePlan, setActivePlan] = useState<Plan | null>(null);
@@ -33,6 +51,7 @@ export default function Dashboard() {
   const [animatingCards, setAnimatingCards] = useState<Set<string>>(new Set());
   const [googleConnected, setGoogleConnected] = useState<boolean | null>(null);
   const [briefingState, setBriefingState] = useState<"idle" | "loading" | "playing">("idle");
+  const [modalOpen, setModalOpen] = useState(false);
 
   // Subscribe to audit trail — re-runs when userId changes
   useEffect(() => {
@@ -61,9 +80,18 @@ export default function Dashboard() {
     const unsub = onSnapshot(q, (snap) => {
       if (!snap.empty) {
         const d = snap.docs[0];
-        setActivePlan({ id: d.id, ...d.data() } as Plan);
+        const plan = { id: d.id, ...d.data() } as Plan;
+        setActivePlan(plan);
+        // Auto-open the modal once per plan cycle (keyed by id + created_at so
+        // a new run_cycle on the same fixed plan doc still triggers the modal).
+        const seenKey = `seen_plan_${plan.id}_${plan.created_at}`;
+        if (!localStorage.getItem(seenKey)) {
+          localStorage.setItem(seenKey, "1");
+          setModalOpen(true);
+        }
       } else {
         setActivePlan(null);
+        setModalOpen(false);
       }
     });
     return unsub;
@@ -93,25 +121,25 @@ export default function Dashboard() {
         const data = snap.data();
         if (data.constraints) setConstraints(data.constraints);
       } else {
-        // No state yet for this user (e.g. user_1 before first agent run)
-        setConstraints(userId === "demo_user" ? SEED_CONSTRAINTS : []);
+        // No state yet for this user (e.g. before first agent run in Live mode)
+        setConstraints(mode === "demo" ? SEED_CONSTRAINTS : []);
       }
     });
     return unsub;
   }, [userId]);
 
-  // Check Google Calendar auth status when switching to user_1
+  // Check Google Calendar auth status when in Live mode with a real UID
   useEffect(() => {
-    if (userId !== "user_1") {
+    if (mode !== "live" || !userId) {
       setGoogleConnected(null);
       return;
     }
-    setGoogleConnected(null); // loading state
-    fetch(`${API}/api/auth/status/user_1`)
+    setGoogleConnected(null);
+    fetch(`${API}/api/auth/status/${userId}`)
       .then((r) => r.json())
       .then((d) => setGoogleConnected(d.google_connected))
       .catch(() => setGoogleConnected(false));
-  }, [userId]);
+  }, [mode, userId]);
 
   const runAgentCycle = useCallback(async () => {
     setIsRunning(true);
@@ -237,12 +265,12 @@ export default function Dashboard() {
               : `${healthyCount} of ${constraints.length} SLOs met. ${deviations.length} constraint${deviations.length !== 1 ? "s require" : " requires"} attention.`}
           </p>
 
-          {/* Action buttons + user toggle */}
+          {/* Action buttons */}
           <div className="flex items-center gap-3 flex-wrap">
             <button
               onClick={runAgentCycle}
               disabled={isRunning}
-              className="flex items-center gap-2 bg-gradient-to-b from-primary to-primary-container text-on-primary text-sm font-semibold px-6 py-3 rounded-xl shadow-primary-glow hover:shadow-none transition-all disabled:opacity-60"
+              className="flex items-center gap-2 bg-gradient-to-b from-primary to-primary-container text-on-primary text-sm font-semibold px-5 py-3 rounded-xl shadow-primary-glow hover:shadow-none transition-all disabled:opacity-60"
             >
               {isRunning ? (
                 <>
@@ -288,13 +316,24 @@ export default function Dashboard() {
               )}
             </button>
 
-            {/* User toggle: demo ↔ live */}
+            {/* Review Plan button — shown when a plan exists but modal is closed */}
+            {activePlan && !modalOpen && (
+              <button
+                onClick={() => setModalOpen(true)}
+                className="flex items-center gap-2 text-sm font-medium text-status-warning bg-surface-container-high hover:bg-surface-container-highest px-5 py-3 rounded-xl transition-all"
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-status-warning status-pulse shrink-0" />
+                Review Plan ({activePlan.proposed_actions?.length ?? 0})
+              </button>
+            )}
+
+            {/* Demo / Live toggle */}
             <div className="flex items-center gap-1 bg-surface-container rounded-xl p-1 border border-outline-variant/20">
               <button
-                onClick={() => setUserId("demo_user")}
+                onClick={() => switchMode("demo")}
                 className={cn(
                   "text-xs font-semibold px-3 py-1.5 rounded-lg transition-all",
-                  userId === "demo_user"
+                  mode === "demo"
                     ? "bg-status-healthy-bg text-status-healthy-text shadow-sm"
                     : "text-on-surface-variant hover:text-on-surface"
                 )}
@@ -302,10 +341,10 @@ export default function Dashboard() {
                 Demo
               </button>
               <button
-                onClick={() => setUserId("user_1")}
+                onClick={() => switchMode("live")}
                 className={cn(
                   "text-xs font-semibold px-3 py-1.5 rounded-lg transition-all",
-                  userId === "user_1"
+                  mode === "live"
                     ? "bg-primary-fixed text-on-primary-fixed shadow-sm"
                     : "text-on-surface-variant hover:text-on-surface"
                 )}
@@ -313,32 +352,33 @@ export default function Dashboard() {
                 Live
               </button>
             </div>
+
+            {/* Google Calendar status (Live mode only) */}
+            {mode === "live" && userId && (
+              <div className="flex items-center">
+                {googleConnected === null ? (
+                  <span className="text-xs text-on-surface-variant">Checking...</span>
+                ) : googleConnected ? (
+                  <span className="flex items-center gap-1 text-xs font-semibold text-status-healthy">
+                    <span className="w-1.5 h-1.5 rounded-full bg-status-healthy" />
+                    Connected
+                  </span>
+                ) : (
+                  <a
+                    href={`${API}/api/auth/google/start?user_id=${userId}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-1 text-xs font-semibold text-status-warning hover:text-status-warning-text transition-colors"
+                  >
+                    <span className="w-1.5 h-1.5 rounded-full bg-status-warning status-pulse" />
+                    Authorize
+                    <span className="material-symbols-outlined" style={{ fontSize: "11px" }}>open_in_new</span>
+                  </a>
+                )}
+              </div>
+            )}
           </div>
 
-          {/* Google Calendar auth status (user_1 only) */}
-          {userId === "user_1" && (
-            <div className="mt-3 flex items-center gap-2">
-              {googleConnected === null ? (
-                <span className="text-xs text-on-surface-variant">Checking calendar connection...</span>
-              ) : googleConnected ? (
-                <span className="flex items-center gap-1.5 text-xs font-semibold text-status-healthy">
-                  <span className="w-1.5 h-1.5 rounded-full bg-status-healthy" />
-                  Google Calendar connected
-                </span>
-              ) : (
-                <a
-                  href={`${API}/api/auth/google/start?user_id=user_1`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-1.5 text-xs font-semibold text-status-warning hover:text-status-warning-text transition-colors"
-                >
-                  <span className="w-1.5 h-1.5 rounded-full bg-status-warning status-pulse" />
-                  Not connected — click to authorize Google Calendar
-                  <span className="material-symbols-outlined" style={{ fontSize: "12px" }}>open_in_new</span>
-                </a>
-              )}
-            </div>
-          )}
         </div>
 
         {/* Live monitoring card — hidden on mobile, floats on desktop */}
@@ -506,10 +546,10 @@ export default function Dashboard() {
       )}
 
       {/* Plan/Apply modal */}
-      {activePlan && (
+      {activePlan && modalOpen && (
         <PlanApplyModal
           plan={activePlan}
-          onClose={() => setActivePlan(null)}
+          onClose={() => setModalOpen(false)}
           onApplyAll={handleApplyAll}
           onApproveAction={handleApproveAction}
           onRejectAction={handleRejectAction}

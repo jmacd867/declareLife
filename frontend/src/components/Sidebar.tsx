@@ -2,20 +2,21 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { signOut } from "firebase/auth";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/lib/ThemeContext";
 import { useAuth } from "@/lib/AuthContext";
-import { signOut } from "firebase/auth";
 import { auth } from "@/lib/firebase";
-
-const HIDDEN_PATHS = ["/login"];
 
 const navLinks = [
   { href: "/", icon: "dashboard", label: "Dashboard" },
+  { href: "/schedule", icon: "calendar_month", label: "Schedule" },
   { href: "/manifest", icon: "auto_awesome", label: "Manifest" },
   { href: "/audit", icon: "gavel", label: "Audit Trail" },
   { href: "/settings", icon: "settings", label: "Settings" },
 ];
+
+const HIDDEN_PATHS = ["/login"];
 
 export default function Sidebar() {
   const pathname = usePathname();

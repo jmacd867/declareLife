@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import type { IncomingInvite } from "@/lib/types";
 
@@ -10,25 +9,18 @@ interface Props {
 }
 
 export default function IncomingInviteToast({ invite, onDismiss }: Props) {
-  const [agentStatus, setAgentStatus] = useState<"evaluating" | "declined" | null>(null);
-
-  useEffect(() => {
-    if (!invite) {
-      setAgentStatus(null);
-      return;
-    }
-    const t1 = setTimeout(() => setAgentStatus("evaluating"), 500);
-    const t2 = setTimeout(() => setAgentStatus("declined"), 2500);
-    return () => {
-      clearTimeout(t1);
-      clearTimeout(t2);
-    };
-  }, [invite]);
+  // Drive UI state directly from Firestore data — no fake timeouts.
+  // parent page.tsx onSnapshot updates `invite` whenever the doc changes.
+  const agentStatus = invite
+    ? invite.status === "declined"
+      ? "declined"
+      : "evaluating"
+    : null;
 
   if (!invite) return null;
 
   return (
-    <div className="fixed top-6 right-6 z-50 w-96 animate-slide-up">
+    <div className="fixed top-4 left-4 right-4 md:top-6 md:right-6 md:left-auto md:w-96 z-[60] animate-slide-up">
       <div className="glass-panel rounded-3xl p-6 border border-outline-variant/20 shadow-ambient">
         {/* Header */}
         <div className="flex items-start justify-between mb-3">
@@ -75,10 +67,7 @@ export default function IncomingInviteToast({ invite, onDismiss }: Props) {
                 Auto-declined by agent
               </div>
               <p className="text-xs text-on-surface-variant leading-relaxed">
-                Your manifest policy requires no meetings before{" "}
-                <span className="font-semibold text-on-surface">10:00am</span>.
-                Next available:{" "}
-                <span className="font-semibold text-on-surface">10:00am same day</span>.
+                {invite?.decline_reason ?? "Declined — violates manifest schedule policy."}
               </p>
             </div>
           )}

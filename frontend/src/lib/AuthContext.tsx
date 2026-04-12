@@ -105,7 +105,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       const now = new Date().toISOString();
 
-      // 1. Upsert profile in users/{uid}
+      // 1. Upsert profile in users/{uid} — always keep in sync
       await setDoc(
         doc(db, "users", u.uid),
         {
@@ -118,23 +118,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         { merge: true }
       );
 
-      // 2. Seed manifests/{uid} only on first sign-in
+      // 2. Seed manifests/{uid} on first sign-in only
       const manifestRef = doc(db, "manifests", u.uid);
       const manifestSnap = await getDoc(manifestRef);
       if (!manifestSnap.exists()) {
         await setDoc(manifestRef, {
+          userId: u.uid,
+          displayName: u.displayName,
+          email: u.email,
           yaml: DEFAULT_MANIFEST_YAML,
           parsed: DEFAULT_MANIFEST_PARSED,
           updated_at: now,
         });
       }
 
-      // 3. Seed current_state/{uid} only on first sign-in
+      // 3. Seed current_state/{uid} on first sign-in only
       const stateRef = doc(db, "current_state", u.uid);
       const stateSnap = await getDoc(stateRef);
       if (!stateSnap.exists()) {
         await setDoc(stateRef, {
           userId: u.uid,
+          displayName: u.displayName,
+          email: u.email,
           constraints: DEFAULT_CONSTRAINTS,
           updated_at: now,
         });
