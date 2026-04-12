@@ -342,8 +342,8 @@ def seed_firestore():
     for entry in audit_entries:
         db.collection("audit_trail").document(str(uuid.uuid4())).set(entry)
 
-    # 4. plans — one pending_approval plan
-    plan_id = str(uuid.uuid4())
+    # 4. plans — one pending_approval plan (fixed ID so agent cycle overwrites it cleanly)
+    plan_id = "demo_user_current"
     proposed_actions = [
         {
             "id": str(uuid.uuid4()),

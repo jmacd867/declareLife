@@ -2,11 +2,17 @@
 google_oauth.py — OAuth2 token storage and refresh for Google APIs.
 
 Setup (run once before demo):
-    GET /api/auth/google/start?user_id=user_1
+    GET /api/auth/google/start?user_id=<firebase_uid>
     → redirects to Google consent screen
     → callback stores tokens in Firestore users/{user_id}/google_tokens
 """
 import os
+
+# Allow the OAuth token response to include extra base scopes (openid, email,
+# profile) that Google appends when the user already granted them via Firebase.
+# Without this, requests_oauthlib raises "Scope has changed" on exchange_code.
+os.environ.setdefault("OAUTHLIB_RELAX_TOKEN_SCOPE", "1")
+
 from datetime import datetime, timezone
 
 from google.oauth2.credentials import Credentials
@@ -90,7 +96,7 @@ def get_credentials(user_id: str) -> Credentials | None:
         token_uri=data["token_uri"],
         client_id=data["client_id"],
         client_secret=data["client_secret"],
-        scopes=data.get("scopes", SCOPES),
+        scopes=None,  # skip scope validation on refresh — stored token is already authorized
         expiry=expiry,
     )
 

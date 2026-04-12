@@ -1,9 +1,10 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { collection, query, where, limit, onSnapshot } from "firebase/firestore";
+import { doc, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/lib/AuthContext";
 import type { CalendarEvent, Plan } from "@/lib/types";
 
 const _rawAPI = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
@@ -27,7 +28,14 @@ function inferType(title: string): EventType {
   const t = title.toLowerCase();
   if (/gym|lift|legs|upper|lower|push|pull|workout|weights|crossfit|strength|cardio/.test(t)) return "gym";
   if (/deep work|focus|flow|pomodoro/.test(t)) return "deep_work";
-  if (/lecture|class|seminar|lab|tutorial|professor|bsc|ise|ritter|morisse|desperes|\d{3}/.test(t)) return "class";
+  // University courses — explicit known names + common academic patterns
+  if (
+    /lecture|class|seminar|lab|tutorial|professor|recitation|\d{3}/.test(t) ||
+    /machine learning|deep learning|computer network|software engineer|game program|operating system/.test(t) ||
+    /algorithm|data struct|database|discrete math|linear algebra|calculus|physics|chemistry|biology/.test(t) ||
+    /psychology|sociology|philosophy|economics|statistics|artificial intel/.test(t) ||
+    /death|disability|disease|soul|cse|cse\s?\d|ece\s?\d|math\s?\d|eng\s?\d/.test(t)
+  ) return "class";
   if (/meet|call|standup|sync|review|interview|1:1|1on1|office hour/.test(t)) return "meeting";
   return "other";
 }
@@ -68,8 +76,24 @@ function formatMonthRange(monday: Date): string {
   return `${ms} – ${ss} ${sunday.getFullYear()}`;
 }
 
+type Mode = "demo" | "live";
+
 export default function SchedulePage() {
-  const [userId, setUserId] = useState<string>("demo_user");
+  const { user } = useAuth();
+
+  const [mode, setMode] = useState<Mode>(() => {
+    if (typeof window === "undefined") return "demo";
+    return localStorage.getItem("userMode") === "live" ? "live" : "demo";
+  });
+
+  // Live mode uses the Firebase UID; Demo uses the mock user
+  const userId = mode === "demo" ? "demo_user" : (user?.uid ?? "");
+
+  const switchMode = (m: Mode) => {
+    localStorage.setItem("userMode", m);
+    setMode(m);
+  };
+
   const [weekMonday, setWeekMonday] = useState<Date>(() => getMondayOf(new Date()));
   const [events, setEvents] = useState<DisplayEvent[]>([]);
   const [proposedEvents, setProposedEvents] = useState<DisplayEvent[]>([]);
@@ -77,18 +101,11 @@ export default function SchedulePage() {
   const [error, setError] = useState<string | null>(null);
   const [source, setSource] = useState<"google" | "mock" | null>(null);
 
-  // Read persisted userId
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      const saved = sessionStorage.getItem("userId");
-      if (saved === "demo_user" || saved === "user_1") setUserId(saved);
-    }
-  }, []);
-
   // Fetch calendar events whenever userId or week changes
   const fetchEvents = useCallback(() => {
     setLoading(true);
     setError(null);
+    setEvents([]); // always clear stale events so a failed fetch never shows wrong data
     const weekStart = toISODate(weekMonday);
     fetch(`${API}/api/calendar-events?user_id=${userId}&week_start=${weekStart}`)
       .then((r) => {
@@ -114,21 +131,18 @@ export default function SchedulePage() {
 
   useEffect(() => { fetchEvents(); }, [fetchEvents]);
 
-  // Subscribe to plans for proposed calendar blocks (no orderBy → no index needed)
+  // Subscribe to the single current plan document for this user.
+  // The orchestrator always writes to `{userId}_current`, so there's exactly
+  // one plan doc per user — no accumulation, no index needed.
   useEffect(() => {
-    const q = query(
-      collection(db, "plans"),
-      where("userId", "==", userId),
-      limit(10)
-    );
-    return onSnapshot(q, (snap) => {
+    const planDocId = `${userId}_current`;
+    return onSnapshot(doc(db, "plans", planDocId), (snap) => {
       const proposed: DisplayEvent[] = [];
-      snap.docs
-        .map((d) => ({ id: d.id, ...d.data() } as Plan))
-        .filter((p) => p.status === "applied" || p.status === "pending_approval")
-        .sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? ""))
-        .slice(0, 3)
-        .forEach((plan) => {
+      if (snap.exists()) {
+        const plan = { id: snap.id, ...snap.data() } as Plan;
+        // Only surface proposed events while the plan is awaiting approval.
+        // Once applied, those blocks exist as real calendar events.
+        if (plan.status === "pending_approval") {
           plan.proposed_actions
             .filter((a) => a.tool_called === "create_calendar_block")
             .forEach((a) => {
@@ -152,7 +166,8 @@ export default function SchedulePage() {
                 date: p.date,
               });
             });
-        });
+        }
+      }
       setProposedEvents(proposed);
     });
   }, [userId, weekMonday]);
@@ -188,7 +203,7 @@ export default function SchedulePage() {
         <span className="text-xs font-bold uppercase tracking-widest text-primary mb-3 block">
           Weekly View
         </span>
-        <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
+        <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
           <div>
             <h1 className="text-3xl md:text-4xl font-extrabold tracking-tighter text-on-surface leading-none mb-2">
               Schedule
@@ -202,18 +217,38 @@ export default function SchedulePage() {
             </p>
           </div>
 
-          {/* Legend */}
-          <div className="flex items-center gap-3 flex-wrap">
-            {(["gym", "deep_work", "class", "meeting", "other"] as EventType[]).map((t) => (
-              <span key={t} className="flex items-center gap-1.5 text-[11px] text-on-surface-variant">
-                <span className={cn("w-2 h-2 rounded-full", TYPE[t].dot)} />
-                {TYPE[t].label}
+          <div className="flex flex-col items-end gap-3">
+            {/* Demo / Live toggle */}
+            <div className="flex items-center gap-1 bg-surface-container rounded-xl p-1">
+              {(["demo", "live"] as Mode[]).map((m) => (
+                <button
+                  key={m}
+                  onClick={() => switchMode(m)}
+                  className={cn(
+                    "px-4 py-1.5 rounded-lg text-sm font-semibold transition-all duration-200 capitalize",
+                    mode === m
+                      ? "bg-surface-container-lowest text-on-surface shadow-sm"
+                      : "text-on-surface-variant hover:text-on-surface"
+                  )}
+                >
+                  {m === "demo" ? "Demo" : "Live"}
+                </button>
+              ))}
+            </div>
+
+            {/* Legend */}
+            <div className="flex items-center gap-3 flex-wrap justify-end">
+              {(["gym", "deep_work", "class", "meeting", "other"] as EventType[]).map((t) => (
+                <span key={t} className="flex items-center gap-1.5 text-[11px] text-on-surface-variant">
+                  <span className={cn("w-2 h-2 rounded-full", TYPE[t].dot)} />
+                  {TYPE[t].label}
+                </span>
+              ))}
+              <span className="flex items-center gap-1.5 text-[11px] text-on-surface-variant">
+                <span className="w-2 h-2 rounded-full bg-secondary opacity-60 border border-secondary" />
+                Proposed
               </span>
-            ))}
-            <span className="flex items-center gap-1.5 text-[11px] text-on-surface-variant">
-              <span className="w-2 h-2 rounded-full bg-secondary opacity-60 border border-secondary" />
-              Proposed
-            </span>
+            </div>
           </div>
         </div>
       </div>
@@ -268,7 +303,18 @@ export default function SchedulePage() {
       {error && (
         <div className="mb-5 flex items-center gap-3 bg-error/10 border border-error/20 rounded-2xl px-5 py-4">
           <span className="material-symbols-outlined text-error" style={{ fontSize: "20px" }}>error</span>
-          <p className="text-sm text-error">{error}</p>
+          <div>
+            <p className="text-sm text-error font-medium">{error}</p>
+            {mode === "live" && error.includes("401") && (
+              <p className="text-xs text-error/70 mt-0.5">
+                Google Calendar not authorized. Visit{" "}
+                <a href={`${API}/api/auth/google/start?user_id=user_1`} target="_blank" rel="noreferrer" className="underline">
+                  this link
+                </a>{" "}
+                to connect, then refresh.
+              </p>
+            )}
+          </div>
         </div>
       )}
 
@@ -333,7 +379,7 @@ export default function SchedulePage() {
                 </div>
               </div>
             ))}
-            {columns.every((c) => c.dayEvents.length === 0) && <EmptyState userId={userId} />}
+            {columns.every((c) => c.dayEvents.length === 0) && <EmptyState isLive={mode === "live"} />}
           </div>
 
           {/* ── List view ─────────────────────────────────────────────── */}
@@ -373,7 +419,7 @@ export default function SchedulePage() {
           )}
 
           {/* Empty state (desktop) */}
-          {totalEvents === 0 && <div className="hidden md:block"><EmptyState userId={userId} /></div>}
+          {totalEvents === 0 && <div className="hidden md:block"><EmptyState isLive={mode === "live"} /></div>}
 
           {/* ── Stats ────────────────────────────────────────────────── */}
           {totalEvents > 0 && (
@@ -461,13 +507,13 @@ function ListEventRow({ ev, showDay }: { ev: DisplayEvent; showDay: boolean }) {
   );
 }
 
-function EmptyState({ userId }: { userId: string }) {
+function EmptyState({ isLive }: { isLive: boolean }) {
   return (
     <div className="flex flex-col items-center justify-center py-20 border-2 border-dashed border-outline-variant/30 rounded-3xl">
       <span className="material-symbols-outlined text-4xl text-on-surface-variant/40 mb-4">calendar_month</span>
       <p className="text-sm font-semibold text-on-surface-variant mb-1">No events this week</p>
       <p className="text-xs text-on-surface-variant/60 text-center max-w-xs">
-        {userId === "user_1"
+        {isLive
           ? "Your Google Calendar has no events in this date range."
           : "Run the agent cycle to seed demo data, or navigate to another week."}
       </p>

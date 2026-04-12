@@ -283,6 +283,52 @@ async def notify_morning_briefing(user_id: str = "demo_user"):
     return {"status": "sent" if sent else "no_token", "user_id": user_id}
 
 
+# ─── Debug: list all calendars ───────────────────────────────────────────────
+
+@app.get("/api/debug/calendars")
+def debug_calendars(user_id: str = "user_1"):
+    """List every calendar visible to this user with event counts for this week."""
+    from app.services import google_oauth
+    from datetime import datetime, timedelta, timezone
+
+    creds = google_oauth.get_credentials(user_id)
+    if creds is None:
+        raise HTTPException(status_code=401, detail="No credentials")
+
+    from app.services.google_calendar import _service
+    service = _service(creds)
+
+    now = datetime.now(timezone.utc)
+    monday = (now - timedelta(days=now.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
+    sunday_end = monday + timedelta(days=7)
+
+    cal_list = service.calendarList().list().execute()
+    result = []
+    for cal in cal_list.get("items", []):
+        cal_id = cal["id"]
+        cal_name = cal.get("summary", "?")
+        try:
+            events = service.events().list(
+                calendarId=cal_id,
+                timeMin=monday.isoformat(),
+                timeMax=sunday_end.isoformat(),
+                singleEvents=True,
+                maxResults=50,
+            ).execute()
+            items = events.get("items", [])
+            result.append({
+                "id": cal_id,
+                "name": cal_name,
+                "access": cal.get("accessRole"),
+                "events_this_week": len(items),
+                "event_titles": [e.get("summary", "?") for e in items],
+            })
+        except Exception as e:
+            result.append({"id": cal_id, "name": cal_name, "error": str(e)})
+
+    return {"calendars": result, "total": len(result)}
+
+
 # ─── Calendar Events ─────────────────────────────────────────────────────────
 
 @app.get("/api/calendar-events")
